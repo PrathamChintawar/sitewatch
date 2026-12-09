@@ -1,0 +1,26 @@
+[project]
+name = "backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "dateparser>=1.5.1",
+    "diff-match-patch>=20241021",
+    "fastapi>=0.166.0",
+    "httpx>=0.29.0",
+    "lxml>=6.2.1",
+    "pillow>=13.0.0",
+    "playwright>=1.65.3",
+    "price-parser>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "pytest>=9.2.0",
+    "selectolax>=1.0.2",
+    "sqlalchemy>=2.1.10",
+    "trafilatura>=2.4.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[tool.uv]
+package = false

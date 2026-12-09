@@ -41,6 +41,7 @@ class HttpFetchResult:
 class BrowserFetchResult:
     html: str
     screenshot: bytes | None
+    status: int | None = None
 
 
 class ResponseTooLargeError(ValueError):
@@ -100,6 +101,7 @@ def fetch_browser(url: str, *, screenshot: bool = False) -> BrowserFetchResult:
     validate_url(url)
     blocked_requests: list[ValueError] = []
     screenshot_bytes: bytes | None = None
+    status: int | None = None
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
@@ -126,11 +128,13 @@ def fetch_browser(url: str, *, screenshot: bool = False) -> BrowserFetchResult:
 
             page.route("**/*", validate_request)
             try:
-                page.goto(
+                response = page.goto(
                     url,
                     wait_until="networkidle",
                     timeout=_TIMEOUT_SECONDS * 1000,
                 )
+                if response is not None:
+                    status = response.status
             except PlaywrightError as exc:
                 if blocked_requests:
                     raise blocked_requests[0] from exc
@@ -155,4 +159,8 @@ def fetch_browser(url: str, *, screenshot: bool = False) -> BrowserFetchResult:
         finally:
             browser.close()
 
-    return BrowserFetchResult(html=html, screenshot=screenshot_bytes)
+    return BrowserFetchResult(
+        html=html,
+        screenshot=screenshot_bytes,
+        status=status,
+    )

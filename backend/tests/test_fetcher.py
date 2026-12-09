@@ -106,9 +106,10 @@ def test_fetch_browser_returns_html_and_optional_screenshot(
         def route(self, pattern: str, handler: Callable[[StubRoute], None]) -> None:
             self.route_handler = handler
 
-        def goto(self, url: str, **kwargs: object) -> None:
+        def goto(self, url: str, **kwargs: object) -> SimpleNamespace:
             assert kwargs["wait_until"] == "networkidle"
             self.route_handler(StubRoute())
+            return SimpleNamespace(status=200)
 
         def add_style_tag(self, *, content: str) -> None:
             assert "animation: none !important" in content
@@ -165,3 +166,4 @@ def test_fetch_browser_returns_html_and_optional_screenshot(
 
     assert result.html == "<html>rendered</html>"
     assert result.screenshot == expected_screenshot
+    assert result.status == 200
