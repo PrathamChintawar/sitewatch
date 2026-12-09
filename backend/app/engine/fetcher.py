@@ -1,9 +1,12 @@
+from __future__ import annotations
+
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Browser, Error as PlaywrightError
 from playwright.sync_api import Route
 from playwright.sync_api import sync_playwright
 
@@ -26,6 +29,14 @@ _BROWSER_HEADERS = {
     "Accept-Language": "en-US,en;q=0.9",
     "Upgrade-Insecure-Requests": "1",
 }
+_CAPTCHA_PATTERNS = (
+    "captcha",
+    "verify you are human",
+    "unusual traffic",
+    "checking your browser",
+)
+
+BeforeRequest = Callable[[str], None]
 
 
 @dataclass(frozen=True)
@@ -58,7 +69,9 @@ def _read_bounded_body(response: httpx.Response) -> bytes:
 
 
 def _fetch_http(
-    url: str, transport: httpx.BaseTransport | None = None
+    url: str,
+    transport: httpx.BaseTransport | None = None,
+    before_request: BeforeRequest | None = None,
 ) -> HttpFetchResult:
     started = time.perf_counter()
     current_url = url
@@ -72,6 +85,8 @@ def _fetch_http(
     ) as client:
         while True:
             validate_url(current_url)
+            if before_request is not None:
+                before_request(current_url)
             with client.stream("GET", current_url) as response:
                 location = response.headers.get("location")
                 if response.status_code in _REDIRECT_STATUSES and location:
@@ -93,74 +108,165 @@ def _fetch_http(
                 )
 
 
-def fetch_http(url: str) -> HttpFetchResult:
-    return _fetch_http(url)
+def fetch_http(
+    url: str,
+    *,
+    before_request: BeforeRequest | None = None,
+) -> HttpFetchResult:
+    return _fetch_http(url, before_request=before_request)
 
 
-def fetch_browser(url: str, *, screenshot: bool = False) -> BrowserFetchResult:
+def is_captcha_page(html: str) -> bool:
+    page_text = html.casefold()
+    return any(pattern in page_text for pattern in _CAPTCHA_PATTERNS)
+
+
+class BrowserSession:
+    def __init__(self, *, restart_after_checks: int | None = None) -> None:
+        if restart_after_checks is not None and restart_after_checks < 1:
+            raise ValueError("restart_after_checks must be at least 1")
+        self._restart_after_checks = restart_after_checks
+        self._checks_since_restart = 0
+        self._playwright = sync_playwright().start()
+        try:
+            self._browser = self._playwright.chromium.launch(headless=True)
+        except Exception:
+            self._playwright.stop()
+            raise
+
+    def __enter__(self) -> BrowserSession:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def fetch(
+        self,
+        url: str,
+        *,
+        screenshot: bool = False,
+        before_request: BeforeRequest | None = None,
+    ) -> BrowserFetchResult:
+        return _fetch_browser(
+            self._browser,
+            url,
+            screenshot=screenshot,
+            before_request=before_request,
+        )
+
+    def restart(self) -> None:
+        self._browser.close()
+        self._browser = self._playwright.chromium.launch(headless=True)
+        self._checks_since_restart = 0
+
+    def check_completed(self) -> None:
+        if self._restart_after_checks is None:
+            return
+        self._checks_since_restart += 1
+        if self._checks_since_restart >= self._restart_after_checks:
+            self.restart()
+
+    def close(self) -> None:
+        self._browser.close()
+        self._playwright.stop()
+
+
+def _fetch_browser(
+    browser: Browser,
+    url: str,
+    *,
+    screenshot: bool,
+    before_request: BeforeRequest | None,
+) -> BrowserFetchResult:
     validate_url(url)
     blocked_requests: list[ValueError] = []
     screenshot_bytes: bytes | None = None
     status: int | None = None
 
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True)
-        try:
-            context = browser.new_context(
-                viewport={"width": 1366, "height": 768},
-                service_workers="block",
-            )
-            page = context.new_page()
+    context = browser.new_context(
+        viewport={"width": 1366, "height": 768},
+        service_workers="block",
+    )
+    try:
+        page = context.new_page()
 
-            def validate_request(route: Route) -> None:
-                request_url = route.request.url
-                scheme = urlsplit(request_url).scheme.lower()
-                if scheme in {"data", "blob", "about"}:
-                    route.continue_()
-                    return
-                try:
-                    validate_url(request_url)
-                except ValueError as exc:
-                    blocked_requests.append(exc)
-                    route.abort()
-                    return
+        def validate_request(route: Route) -> None:
+            request = route.request
+            request_url = request.url
+            scheme = urlsplit(request_url).scheme.lower()
+            if scheme in {"data", "blob", "about"}:
                 route.continue_()
-
-            page.route("**/*", validate_request)
+                return
             try:
-                response = page.goto(
-                    url,
-                    wait_until="networkidle",
-                    timeout=_TIMEOUT_SECONDS * 1000,
-                )
-                if response is not None:
-                    status = response.status
-            except PlaywrightError as exc:
-                if blocked_requests:
-                    raise blocked_requests[0] from exc
-                raise
+                validate_url(request_url)
+            except ValueError as exc:
+                blocked_requests.append(exc)
+                route.abort()
+                return
 
-            page.add_style_tag(
-                content=(
-                    "*, *::before, *::after { "
-                    "animation: none !important; "
-                    "transition: none !important; "
-                    "caret-color: transparent !important; "
-                    "}"
-                )
+            if (
+                before_request is not None
+                and request.is_navigation_request()
+                and request.frame == page.main_frame
+            ):
+                before_request(request_url)
+            route.continue_()
+
+        page.route("**/*", validate_request)
+        try:
+            response = page.goto(
+                url,
+                wait_until="networkidle",
+                timeout=_TIMEOUT_SECONDS * 1000,
             )
-            page.wait_for_timeout(1000)
+            if response is not None:
+                status = response.status
+        except PlaywrightError as exc:
             if blocked_requests:
-                raise blocked_requests[0]
-            html = page.content()
-            if screenshot:
-                screenshot_bytes = page.screenshot(full_page=True)
-            context.close()
-        finally:
-            browser.close()
+                raise blocked_requests[0] from exc
+            raise
+
+        page.add_style_tag(
+            content=(
+                "*, *::before, *::after { "
+                "animation: none !important; "
+                "transition: none !important; "
+                "caret-color: transparent !important; "
+                "}"
+            )
+        )
+        page.wait_for_timeout(1000)
+        if blocked_requests:
+            raise blocked_requests[0]
+        html = page.content()
+        if screenshot:
+            screenshot_bytes = page.screenshot(full_page=True)
+    finally:
+        context.close()
 
     return BrowserFetchResult(
         html=html,
         screenshot=screenshot_bytes,
         status=status,
     )
+
+
+def fetch_browser(
+    url: str,
+    *,
+    screenshot: bool = False,
+    before_request: BeforeRequest | None = None,
+    browser_session: BrowserSession | None = None,
+) -> BrowserFetchResult:
+    if browser_session is not None:
+        return browser_session.fetch(
+            url,
+            screenshot=screenshot,
+            before_request=before_request,
+        )
+    with BrowserSession() as session:
+        return session.fetch(
+            url,
+            screenshot=screenshot,
+            before_request=before_request,
+        )

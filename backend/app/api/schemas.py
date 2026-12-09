@@ -64,14 +64,16 @@ class MonitorResponse(BaseModel):
     last_checked_at: datetime | None
 
 
-class CheckNowResponse(BaseModel):
+class JobResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     monitor_id: UUID
-    started_at: datetime
-    status: Literal["running", "succeeded", "failed"]
-    content_hash: str | None
+    queue: Literal["http", "browser"]
+    status: Literal["queued", "running", "succeeded", "failed"]
+    run_at: datetime
+    attempts: int
+    locked_at: datetime | None
     error: str | None
 
 

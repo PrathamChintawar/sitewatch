@@ -16,7 +16,7 @@ from app.api.pagination import (
     page_response,
 )
 from app.api.schemas import (
-    CheckNowResponse,
+    JobResponse,
     MonitorCreate,
     MonitorResponse,
     MonitorStatusUpdate,
@@ -24,9 +24,10 @@ from app.api.schemas import (
     PageResponse,
 )
 from app.core.database import get_db
-from app.engine.worker import CheckWorkerError, run_check_subprocess
+from app.engine.jobs import enqueue_job
+from app.engine.scheduling import scheduled_next_check_at
 from app.engine.ssrf import validate_url
-from app.models import Check, Monitor, User
+from app.models import Monitor, User
 
 router = APIRouter(prefix="/monitors", tags=["monitors"])
 
@@ -121,28 +122,33 @@ def update_monitor_status(
 ) -> Monitor:
     monitor = _get_owned_monitor(db, current_user, monitor_id)
     updates: dict[str, object] = {"status": payload.status}
-    if monitor.status == "paused" and payload.status == "active":
+    if monitor.status != "active" and payload.status == "active":
         updates["next_check_at"] = datetime.now(timezone.utc)
     return _update_owned_monitor(db, current_user, monitor_id, updates)
 
 
 @router.post(
     "/{monitor_id}/check-now",
-    response_model=CheckNowResponse,
+    response_model=JobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 def check_monitor_now(
     monitor_id: UUID,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> CheckNowResponse:
+) -> JobResponse:
     monitor = _get_owned_monitor(db, current_user, monitor_id)
     if monitor.status != "active":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "monitor_paused"},
+            detail={"code": "monitor_not_active"},
         )
 
-    next_check_at = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    next_check_at = scheduled_next_check_at(
+        monitor.frequency_seconds,
+        now=now,
+    )
     result = db.execute(
         update(Monitor)
         .where(
@@ -158,31 +164,17 @@ def check_monitor_now(
         if monitor.status != "active":
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail={"code": "monitor_paused"},
+                detail={"code": "monitor_not_active"},
             )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "check_not_scheduled"},
         )
 
+    job = enqueue_job(db, monitor, run_at=now)
     db.commit()
-    try:
-        check_id = run_check_subprocess(monitor_id)
-    except CheckWorkerError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "check_worker_failed"},
-        ) from exc
-
-    check = db.scalar(
-        checks_for_user(current_user.id, monitor_id).where(Check.id == check_id)
-    )
-    if check is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "check_result_missing"},
-        )
-    return CheckNowResponse.model_validate(check)
+    db.refresh(job)
+    return JobResponse.model_validate(job)
 
 
 def _update_owned_monitor(

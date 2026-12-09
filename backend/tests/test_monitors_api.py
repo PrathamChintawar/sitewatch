@@ -16,7 +16,7 @@ from app.api import plan_limits
 from app.core.config import Settings
 from app.core.database import get_db
 from app.main import app
-from app.models import Check, Monitor, User
+from app.models import Check, Job, Monitor, User
 
 SECRET = "test-signing-key-that-is-not-used-outside-tests"
 ISSUER = "https://auth.example.test"
@@ -44,7 +44,7 @@ def api_context(monkeypatch) -> Iterator[tuple[TestClient, sessionmaker[Session]
         poolclass=StaticPool,
     )
     test_metadata = MetaData()
-    for model in (User, Monitor, Check):
+    for model in (User, Monitor, Check, Job):
         table = model.__table__.to_metadata(test_metadata)
         for column in table.columns:
             column.server_default = None
@@ -245,6 +245,40 @@ def test_resume_schedules_immediately_and_pause_preserves_timestamp(
     assert paused.json()["next_check_at"] == resumed.json()["next_check_at"]
 
 
+@pytest.mark.parametrize("old_status", ["blocked", "broken"])
+def test_blocked_or_broken_monitor_can_be_reactivated(
+    api_context,
+    old_status: str,
+) -> None:
+    client, session_factory = api_context
+    user = _create_user(session_factory, f"{old_status}@example.test")
+    old_schedule = datetime.now(timezone.utc) - timedelta(days=1)
+    monitor = Monitor(
+        id=uuid4(),
+        user_id=user.id,
+        url="https://example.test/item",
+        css_selector=None,
+        frequency_seconds=3600,
+        use_js=False,
+        status=old_status,
+        next_check_at=old_schedule,
+    )
+    with session_factory() as session:
+        session.add(monitor)
+        session.commit()
+
+    response = client.patch(
+        f"/monitors/{monitor.id}/status",
+        headers=_authorization(user.id),
+        json={"status": "active"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+    resumed_schedule = datetime.fromisoformat(response.json()["next_check_at"])
+    assert resumed_schedule.replace(tzinfo=timezone.utc) > old_schedule
+
+
 def test_missing_token_returns_bearer_401(api_context) -> None:
     client, _ = api_context
 
@@ -340,9 +374,8 @@ def test_monitor_list_is_offset_paginated_and_ordered(api_context) -> None:
     ).status_code == 422
 
 
-def test_check_now_waits_for_completed_check_and_preserves_ownership(
+def test_check_now_enqueues_queue_specific_jobs_and_preserves_ownership(
     api_context,
-    monkeypatch,
 ) -> None:
     client, session_factory = api_context
     user_a = _create_user(session_factory, "a@example.test")
@@ -367,35 +400,45 @@ def test_check_now_waits_for_completed_check_and_preserves_ownership(
         status="paused",
         next_check_at=datetime.now(timezone.utc),
     )
+    browser = Monitor(
+        id=uuid4(),
+        user_id=user_a.id,
+        url="https://example.test/browser",
+        css_selector=None,
+        frequency_seconds=3600,
+        use_js=True,
+        status="active",
+        next_check_at=datetime.now(timezone.utc),
+    )
+    blocked = Monitor(
+        id=uuid4(),
+        user_id=user_a.id,
+        url="https://example.test/blocked",
+        css_selector=None,
+        frequency_seconds=3600,
+        use_js=False,
+        status="blocked",
+        next_check_at=datetime.now(timezone.utc),
+    )
     with session_factory() as session:
-        session.add_all([active, paused])
+        session.add_all([active, paused, browser, blocked])
         session.commit()
 
-    def run_check_subprocess(monitor_id: UUID) -> UUID:
-        check = Check(
-            id=uuid4(),
-            monitor_id=monitor_id,
-            started_at=datetime.now(timezone.utc),
-            status="succeeded",
-            content_hash="a" * 64,
-        )
-        with session_factory() as session:
-            session.add(check)
-            session.commit()
-        return check.id
-
-    monkeypatch.setattr(
-        monitor_routes,
-        "run_check_subprocess",
-        run_check_subprocess,
-    )
     headers = _authorization(user_a.id)
-    completed = client.post(
+    http_job = client.post(
         f"/monitors/{active.id}/check-now",
+        headers=headers,
+    )
+    browser_job = client.post(
+        f"/monitors/{browser.id}/check-now",
         headers=headers,
     )
     paused_response = client.post(
         f"/monitors/{paused.id}/check-now",
+        headers=headers,
+    )
+    blocked_response = client.post(
+        f"/monitors/{blocked.id}/check-now",
         headers=headers,
     )
     foreign_response = client.post(
@@ -403,69 +446,24 @@ def test_check_now_waits_for_completed_check_and_preserves_ownership(
         headers=_authorization(user_b.id),
     )
 
-    assert completed.status_code == 200
-    assert completed.json()["monitor_id"] == str(active.id)
-    assert completed.json()["status"] == "succeeded"
-    assert completed.json()["content_hash"] == "a" * 64
-    assert completed.json()["error"] is None
+    assert http_job.status_code == 202
+    assert http_job.json()["monitor_id"] == str(active.id)
+    assert http_job.json()["queue"] == "http"
+    assert http_job.json()["status"] == "queued"
+    assert http_job.json()["attempts"] == 0
+    assert browser_job.status_code == 202
+    assert browser_job.json()["monitor_id"] == str(browser.id)
+    assert browser_job.json()["queue"] == "browser"
     assert paused_response.status_code == 409
+    assert blocked_response.status_code == 409
     assert foreign_response.status_code == 404
     with session_factory() as session:
-        assert session.query(Check).count() == 1
-
-
-def test_check_now_returns_persisted_failure_and_worker_errors_are_http_errors(
-    api_context,
-    monkeypatch,
-) -> None:
-    client, session_factory = api_context
-    user = _create_user(session_factory, "a@example.test")
-    monitor = Monitor(
-        id=uuid4(),
-        user_id=user.id,
-        url="https://example.test/active",
-        css_selector=None,
-        frequency_seconds=3600,
-        use_js=False,
-        status="active",
-        next_check_at=datetime.now(timezone.utc),
-    )
-    with session_factory() as session:
-        session.add(monitor)
-        session.commit()
-
-    def failed_check(monitor_id: UUID) -> UUID:
-        check = Check(
-            id=uuid4(),
-            monitor_id=monitor_id,
-            started_at=datetime.now(timezone.utc),
-            status="failed",
-            error="HTTP response returned status 503",
-        )
-        with session_factory() as session:
-            session.add(check)
-            session.commit()
-        return check.id
-
-    monkeypatch.setattr(monitor_routes, "run_check_subprocess", failed_check)
-    failed_response = client.post(
-        f"/monitors/{monitor.id}/check-now",
-        headers=_authorization(user.id),
-    )
-    assert failed_response.status_code == 200
-    assert failed_response.json()["status"] == "failed"
-    assert failed_response.json()["error"] == "HTTP response returned status 503"
-
-    def worker_error(monitor_id: UUID) -> UUID:
-        raise monitor_routes.CheckWorkerError("child process failed")
-
-    monkeypatch.setattr(monitor_routes, "run_check_subprocess", worker_error)
-    error_response = client.post(
-        f"/monitors/{monitor.id}/check-now",
-        headers=_authorization(user.id),
-    )
-    assert error_response.status_code == 500
-    assert error_response.json()["detail"]["code"] == "check_worker_failed"
+        jobs = session.query(Job).order_by(Job.queue).all()
+        assert [(job.queue, job.status, job.attempts) for job in jobs] == [
+            ("browser", "queued", 0),
+            ("http", "queued", 0),
+        ]
+        assert session.query(Check).count() == 0
 
 
 def test_plan_hooks_enforce_monitor_count_and_frequency(

@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,19 @@ class Settings(BaseSettings):
     auth_secret: SecretStr | None = None
     auth_issuer: str | None = None
     auth_audience: str | None = None
+    browser_worker_concurrency: int = Field(default=2, ge=1)
+    browser_restart_after_checks: int = Field(default=50, ge=1)
+    worker_job_timeout_seconds: int = Field(default=60, ge=1)
+    job_max_attempts: int = Field(default=5, ge=1)
+    job_retry_base_seconds: float = Field(default=5, gt=0)
+    job_retry_max_seconds: float = Field(default=300, gt=0)
+    domain_min_delay_seconds: float = Field(default=1, gt=0)
+
+    @model_validator(mode="after")
+    def validate_retry_bounds(self) -> "Settings":
+        if self.job_retry_max_seconds < self.job_retry_base_seconds:
+            raise ValueError("job retry cap must be at least the base delay")
+        return self
 
 
 settings = Settings()

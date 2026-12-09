@@ -2,6 +2,8 @@ from app.models.base import Base
 from app.models.entities import (
     ChangeEvent,
     Check,
+    DomainRateLimit,
+    Job,
     Mask,
     Monitor,
     Notification,
@@ -14,6 +16,8 @@ __all__ = [
     "Base",
     "ChangeEvent",
     "Check",
+    "DomainRateLimit",
+    "Job",
     "Mask",
     "Monitor",
     "Notification",

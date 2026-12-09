@@ -2,7 +2,19 @@ from sqlalchemy import CheckConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import configure_mappers
 
-from app.models import Base, ChangeEvent, Check, Mask, Monitor, Notification, Rule, Snapshot, User
+from app.models import (
+    Base,
+    ChangeEvent,
+    Check,
+    DomainRateLimit,
+    Job,
+    Mask,
+    Monitor,
+    Notification,
+    Rule,
+    Snapshot,
+    User,
+)
 
 
 def test_all_models_register_and_relationships_configure() -> None:
@@ -17,21 +29,29 @@ def test_all_models_register_and_relationships_configure() -> None:
         "snapshots",
         "change_events",
         "notifications",
+        "jobs",
+        "domain_rate_limits",
     }
     assert Monitor.user.property.mapper.class_ is User
     assert Monitor.masks.property.mapper.class_ is Mask
     assert Monitor.rules.property.mapper.class_ is Rule
     assert Monitor.checks.property.mapper.class_ is Check
+    assert Monitor.jobs.property.mapper.class_ is Job
+    assert Monitor.notifications.property.mapper.class_ is Notification
     assert Check.snapshot.property.mapper.class_ is Snapshot
     assert ChangeEvent.notifications.property.mapper.class_ is Notification
+    assert DomainRateLimit.__tablename__ == "domain_rate_limits"
 
 
 def test_requested_database_indexes_are_present() -> None:
     monitor_indexes = {index.name for index in Monitor.__table__.indexes}
     check_indexes = {index.name for index in Check.__table__.indexes}
+    job_indexes = {index.name for index in Job.__table__.indexes}
 
     assert "ix_monitors_next_check_at" in monitor_indexes
     assert "ix_checks_monitor_id_started_at" in check_indexes
+    assert "ix_jobs_queue_status_run_at" in job_indexes
+    assert "ix_jobs_locked_at" in job_indexes
     assert next(
         index
         for index in Check.__table__.indexes

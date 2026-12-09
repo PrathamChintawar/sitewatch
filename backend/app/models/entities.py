@@ -56,7 +56,7 @@ class Monitor(Base):
             name="ck_monitors_frequency_seconds_min",
         ),
         CheckConstraint(
-            "status IN ('active', 'paused')",
+            "status IN ('active', 'blocked', 'broken', 'paused')",
             name="ck_monitors_status",
         ),
         Index("ix_monitors_next_check_at", "next_check_at"),
@@ -120,10 +120,98 @@ class Monitor(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    jobs: Mapped[list[Job]] = relationship(
+        back_populates="monitor",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     change_events: Mapped[list[ChangeEvent]] = relationship(
         back_populates="monitor",
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    notifications: Mapped[list[Notification]] = relationship(
+        back_populates="monitor",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "queue IN ('http', 'browser')",
+            name="ck_jobs_queue",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed')",
+            name="ck_jobs_status",
+        ),
+        CheckConstraint(
+            "attempts >= 0",
+            name="ck_jobs_attempts_nonnegative",
+        ),
+        CheckConstraint(
+            "(status = 'running' AND locked_at IS NOT NULL) "
+            "OR (status != 'running' AND locked_at IS NULL)",
+            name="ck_jobs_lock_state",
+        ),
+        Index(
+            "ix_jobs_queue_status_run_at",
+            "queue",
+            "status",
+            "run_at",
+        ),
+        Index("ix_jobs_locked_at", "locked_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid4,
+        server_default=text("gen_random_uuid()"),
+    )
+    monitor_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("monitors.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    queue: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="queued",
+        server_default=text("'queued'"),
+    )
+    run_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+    locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    monitor: Mapped[Monitor] = relationship(back_populates="jobs")
+
+
+class DomainRateLimit(Base):
+    __tablename__ = "domain_rate_limits"
+
+    hostname: Mapped[str] = mapped_column(String(253), primary_key=True)
+    next_allowed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )
 
 
@@ -246,6 +334,12 @@ class Check(Base):
     )
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    job_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("jobs.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     monitor: Mapped[Monitor] = relationship(back_populates="checks")
     snapshot: Mapped[Snapshot | None] = relationship(
@@ -355,10 +449,16 @@ class Notification(Base):
         default=uuid4,
         server_default=text("gen_random_uuid()"),
     )
-    change_event_id: Mapped[UUID] = mapped_column(
+    monitor_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("monitors.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    change_event_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("change_events.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     channel: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -381,3 +481,4 @@ class Notification(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     change_event: Mapped[ChangeEvent] = relationship(back_populates="notifications")
+    monitor: Mapped[Monitor] = relationship(back_populates="notifications")

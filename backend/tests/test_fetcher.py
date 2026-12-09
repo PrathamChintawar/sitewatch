@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import socket
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -85,6 +87,32 @@ def test_fetch_http_stops_after_five_redirects(
     assert request_count == 6
 
 
+def test_fetch_http_reserves_each_redirect_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(socket, "getaddrinfo", _resolve_public_host)
+    requested_urls: list[str] = []
+    reserved_urls: list[str] = []
+
+    def handle_request(request: httpx.Request) -> httpx.Response:
+        requested_urls.append(str(request.url))
+        if len(requested_urls) == 1:
+            return httpx.Response(
+                302,
+                headers={"Location": "https://other.example/final"},
+                request=request,
+            )
+        return httpx.Response(200, content=b"done", request=request)
+
+    _fetch_http(
+        "http://public.example/start",
+        transport=httpx.MockTransport(handle_request),
+        before_request=reserved_urls.append,
+    )
+
+    assert reserved_urls == requested_urls
+
+
 @pytest.mark.parametrize(
     ("capture_screenshot", "expected_screenshot"),
     [(False, None), (True, b"full-page-image")],
@@ -149,12 +177,12 @@ def test_fetch_browser_returns_html_and_optional_screenshot(
     browser = StubBrowser()
 
     class StubPlaywright:
-        def __enter__(self) -> SimpleNamespace:
-            return SimpleNamespace(
-                chromium=SimpleNamespace(launch=lambda **kwargs: browser)
-            )
+        chromium = SimpleNamespace(launch=lambda **kwargs: browser)
 
-        def __exit__(self, *args: object) -> None:
+        def start(self) -> StubPlaywright:
+            return self
+
+        def stop(self) -> None:
             pass
 
     monkeypatch.setattr(fetcher, "sync_playwright", StubPlaywright)
@@ -167,3 +195,39 @@ def test_fetch_browser_returns_html_and_optional_screenshot(
     assert result.html == "<html>rendered</html>"
     assert result.screenshot == expected_screenshot
     assert result.status == 200
+
+
+def test_captcha_page_detection_uses_confirmed_phrases() -> None:
+    assert fetcher.is_captcha_page("<html>Verify you are human</html>")
+    assert fetcher.is_captcha_page("<html>UNUSUAL TRAFFIC</html>")
+    assert not fetcher.is_captcha_page("<html>Access denied</html>")
+
+
+def test_browser_session_restarts_after_configured_check_count(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    launches: list[bool] = []
+
+    class StubBrowser:
+        def close(self) -> None:
+            pass
+
+    browser = StubBrowser()
+
+    class StubPlaywright:
+        chromium = SimpleNamespace(
+            launch=lambda **kwargs: launches.append(True) or browser
+        )
+
+        def start(self) -> StubPlaywright:
+            return self
+
+        def stop(self) -> None:
+            pass
+
+    monkeypatch.setattr(fetcher, "sync_playwright", StubPlaywright)
+    with fetcher.BrowserSession(restart_after_checks=2) as session:
+        session.check_completed()
+        assert len(launches) == 1
+        session.check_completed()
+        assert len(launches) == 2

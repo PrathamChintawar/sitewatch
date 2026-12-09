@@ -1,72 +1,136 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
-import pytest
-
 from app.engine import worker
+from app.models import Monitor
 
 
-def test_run_check_subprocess_returns_child_check_id(monkeypatch) -> None:
-    monitor_id = uuid4()
-    check_id = uuid4()
-    called: dict[str, object] = {}
+class _FakeSession:
+    def __init__(self, monitor) -> None:
+        self.monitor = monitor
 
-    def run(command, **kwargs):
-        called["command"] = command
-        called["kwargs"] = kwargs
-        return SimpleNamespace(returncode=0, stdout=str(check_id), stderr="")
+    def __enter__(self):
+        return self
 
-    monkeypatch.setattr(worker.subprocess, "run", run)
-    assert worker.run_check_subprocess(monitor_id) == check_id
-    assert called["command"] == [
-        worker.sys.executable,
-        "-m",
-        "app.engine.worker",
-        str(monitor_id),
-    ]
-    assert called["kwargs"]["cwd"] == worker._BACKEND_ROOT
-    assert called["kwargs"]["capture_output"] is True
+    def __exit__(self, *args) -> None:
+        pass
+
+    @contextmanager
+    def begin(self):
+        yield self
+
+    def get(self, model, monitor_id):
+        assert model is Monitor
+        assert monitor_id == self.monitor.id
+        return self.monitor
 
 
-def test_run_check_subprocess_surfaces_child_failure(monkeypatch) -> None:
+class _FakeSessionFactory:
+    def __init__(self, monitor) -> None:
+        self.monitor = monitor
+
+    def __call__(self):
+        return _FakeSession(self.monitor)
+
+    @contextmanager
+    def begin(self):
+        yield _FakeSession(self.monitor)
+
+
+def _stub_claim(monitor, *, queue: str = "http"):
+    return SimpleNamespace(
+        id=uuid4(),
+        monitor_id=monitor.id,
+        queue=queue,
+        locked_at=datetime.now(timezone.utc),
+    )
+
+
+def test_worker_completes_successful_job(monkeypatch) -> None:
+    monitor = SimpleNamespace(id=uuid4(), use_js=False)
+    job = _stub_claim(monitor)
+    completed: list[tuple] = []
+    monkeypatch.setattr(worker, "SessionLocal", _FakeSessionFactory(monitor))
     monkeypatch.setattr(
-        worker.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=1,
-            stdout="",
-            stderr="internal details",
+        worker,
+        "claim_jobs",
+        lambda session, **kwargs: [job],
+    )
+    monkeypatch.setattr(
+        worker,
+        "complete_job",
+        lambda session, job_id, *, locked_at: completed.append(
+            (job_id, locked_at)
         ),
     )
-    with pytest.raises(worker.CheckWorkerError, match="worker failed"):
-        worker.run_check_subprocess(uuid4())
-
-
-def test_worker_main_loads_monitor_and_runs_pipeline(monkeypatch, capsys) -> None:
-    monitor_id = uuid4()
-    check_id = uuid4()
-    monitor = SimpleNamespace(id=monitor_id)
-
-    class FakeSession:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            pass
-
-        def scalar(self, statement):
-            return monitor
-
-    monkeypatch.setattr(worker, "SessionLocal", lambda: FakeSession())
 
     from app.engine import pipeline
 
     monkeypatch.setattr(
         pipeline,
         "run_check",
-        lambda loaded_monitor: SimpleNamespace(id=check_id),
+        lambda loaded_monitor: SimpleNamespace(status="succeeded", error=None),
     )
-    assert worker.main([str(monitor_id)]) == 0
-    assert capsys.readouterr().out.strip() == str(check_id)
+
+    assert worker.run_worker_once("http") == job.id
+    assert completed == [(job.id, job.locked_at)]
+
+
+def test_worker_marks_failed_check_failed(monkeypatch) -> None:
+    monitor = SimpleNamespace(id=uuid4(), use_js=False)
+    job = _stub_claim(monitor)
+    failed: list[tuple] = []
+    monkeypatch.setattr(worker, "SessionLocal", _FakeSessionFactory(monitor))
+    monkeypatch.setattr(
+        worker,
+        "claim_jobs",
+        lambda session, **kwargs: [job],
+    )
+    monkeypatch.setattr(
+        worker,
+        "fail_job",
+        lambda session, job_id, *, locked_at, error: failed.append(
+            (job_id, locked_at, error)
+        ),
+    )
+    from app.engine import pipeline
+
+    monkeypatch.setattr(
+        pipeline,
+        "run_check",
+        lambda loaded_monitor: SimpleNamespace(
+            status="failed",
+            error="HTTP response returned status 503",
+        ),
+    )
+
+    assert worker.run_worker_once("http") == job.id
+    assert failed == [
+        (job.id, job.locked_at, "HTTP response returned status 503")
+    ]
+
+
+def test_worker_requeues_job_if_monitor_changes_queue(monkeypatch) -> None:
+    monitor = SimpleNamespace(id=uuid4(), use_js=True)
+    job = _stub_claim(monitor, queue="http")
+    requeued: list[tuple] = []
+    monkeypatch.setattr(worker, "SessionLocal", _FakeSessionFactory(monitor))
+    monkeypatch.setattr(
+        worker,
+        "claim_jobs",
+        lambda session, **kwargs: [job],
+    )
+    monkeypatch.setattr(
+        worker,
+        "requeue_job",
+        lambda session, job_id, *, locked_at, queue: requeued.append(
+            (job_id, locked_at, queue)
+        ),
+    )
+
+    assert worker.run_worker_once("http") == job.id
+    assert requeued == [(job.id, job.locked_at, "browser")]

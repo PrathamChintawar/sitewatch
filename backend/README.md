@@ -57,6 +57,17 @@ uv run alembic current
 Alembic reads the database URL from the configured application settings.
 Inspect the target database before applying migrations; upgrades are additive.
 
+## PostgreSQL queue tests
+
+`SITEWATCH_TEST_DATABASE_URL` in `.env` must point to a dedicated test database,
+separate from the application database. The PostgreSQL tests create and remove
+temporary schemas, so the configured user needs schema-creation permissions.
+Run them from this directory with:
+
+```cmd
+uv run --env-file .env pytest tests/test_jobs_postgres.py
+```
+
 ## FastAPI authentication
 
 The API expects a bearer token explicitly issued by the external Auth.js
@@ -81,11 +92,36 @@ Auto-generated masks are read-only. Trigger rules use the existing typed trigger
 configuration; ignore rules can be listed or deleted and are created by marking
 a change event not relevant. `POST /change-events/{event_id}/not-relevant` records
 feedback and creates an audit-only ignore rule; repeated requests are
-idempotent. `POST /monitors/{monitor_id}/check-now` schedules an active monitor
-by running a subprocess and waiting for completion. It returns the completed
-check status, content hash, and any check error; ordinary site-check failures
-are recorded as failed checks. Worker failures return 500, and paused monitors
-return 409. Each completed attempt advances the monitor's next scheduled time.
+idempotent. `POST /monitors/{monitor_id}/check-now` enqueues an immediate job
+for an active monitor and returns 202 with the job status. The `http` and
+`browser` queues are processed by their respective workers; paused, blocked,
+and broken monitors return 409. The scheduler owns the next scheduled time,
+including jitter.
+
+Run the scheduler from `backend` to enqueue due active monitors:
+
+```cmd
+uv run python -m app.workers.scheduler
+```
+
+Run the workers from `backend` (or use the Windows `.cmd` scripts under
+`scripts`). The browser worker starts two isolated Playwright worker processes
+by default; configure limits in `.env`. Transient failures retry up to five
+attempts with exponential backoff; repeated terminal failure marks a monitor
+broken, while 403/429 and detected CAPTCHA pages mark it blocked. Reactivate
+blocked/broken monitors through the status endpoint. Domain navigation requests
+are rate-limited across workers through PostgreSQL.
+
+Worker settings in `.env` include `BROWSER_WORKER_CONCURRENCY`,
+`BROWSER_RESTART_AFTER_CHECKS`, `WORKER_JOB_TIMEOUT_SECONDS`,
+`JOB_MAX_ATTEMPTS`, `JOB_RETRY_BASE_SECONDS`, `JOB_RETRY_MAX_SECONDS`, and
+`DOMAIN_MIN_DELAY_SECONDS`. The PostgreSQL worker-controls migration must be
+applied before starting these workers.
+
+```cmd
+scripts\run_http_worker.cmd
+scripts\run_browser_worker.cmd
+```
 
 Check and event history is available at
 `GET /monitors/{monitor_id}/checks` and

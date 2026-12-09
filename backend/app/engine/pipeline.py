@@ -6,7 +6,7 @@ import logging
 import re
 import zlib
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -20,7 +20,13 @@ from sqlalchemy.orm import Session, object_session
 from app.core.config import settings
 from app.engine.diff import ChangeReport, diff_blocks
 from app.engine.extract import ContentBlock, extract_main, extract_selector
-from app.engine.fetcher import fetch_browser, fetch_http
+from app.engine.fetcher import (
+    BrowserSession,
+    BeforeRequest,
+    fetch_browser,
+    fetch_http,
+    is_captcha_page,
+)
 from app.engine.normalize import content_hash, normalize
 from app.engine.triggers import Trigger, evaluate_trigger
 from app.engine.typed import TypedChange, extract_typed_changes
@@ -128,14 +134,49 @@ def _encode_snapshot(snapshot: _StoredSnapshot) -> bytes:
     return gzip.compress(encoded, mtime=0)
 
 
-def _fetch_page(monitor: Monitor) -> tuple[str, bytes | None]:
+class CaptchaPageError(RuntimeError):
+    pass
+
+
+def _fetch_page(
+    monitor: Monitor,
+    *,
+    browser_session: BrowserSession | None = None,
+    before_request: BeforeRequest | None = None,
+) -> tuple[str, bytes | None]:
     if monitor.use_js:
-        result = fetch_browser(monitor.url, screenshot=True)
+        if browser_session is not None and before_request is not None:
+            result = fetch_browser(
+                monitor.url,
+                screenshot=True,
+                browser_session=browser_session,
+                before_request=before_request,
+            )
+        elif browser_session is not None:
+            result = fetch_browser(
+                monitor.url,
+                screenshot=True,
+                browser_session=browser_session,
+            )
+        elif before_request is not None:
+            result = fetch_browser(
+                monitor.url,
+                screenshot=True,
+                before_request=before_request,
+            )
+        else:
+            result = fetch_browser(monitor.url, screenshot=True)
         if result.status is not None and result.status >= 400:
             raise HttpStatusCheckError(result.status)
-        return result.html, result.screenshot
+        html = result.html
+        if is_captcha_page(html):
+            raise CaptchaPageError("CAPTCHA challenge detected")
+        return html, result.screenshot
 
-    result = fetch_http(monitor.url)
+    if before_request is None:
+        result = fetch_http(monitor.url)
+    else:
+        result = fetch_http(monitor.url, before_request=before_request)
     if result.status >= 400:
         raise HttpStatusCheckError(result.status)
     response = httpx.Response(
@@ -143,7 +184,10 @@ def _fetch_page(monitor: Monitor) -> tuple[str, bytes | None]:
         headers=result.headers,
         content=result.body,
     )
-    return response.text, None
+    html = response.text
+    if is_captcha_page(html):
+        raise CaptchaPageError("CAPTCHA challenge detected")
+    return html, None
 
 
 def _extract_blocks(html: str, selector: str | None) -> list[ContentBlock]:
@@ -382,7 +426,6 @@ def _finish_check(
     check.status = "succeeded"
     check.error = None
     monitor.last_checked_at = now
-    monitor.next_check_at = now + timedelta(seconds=monitor.frequency_seconds)
     session.commit()
     session.refresh(check)
     return check
@@ -413,7 +456,6 @@ def _record_failure(
     check.status = "failed"
     check.error = _error_message(exc)
     monitor.last_checked_at = now
-    monitor.next_check_at = now + timedelta(seconds=monitor.frequency_seconds)
     session.commit()
     session.refresh(check)
     _logger.warning(
@@ -424,7 +466,13 @@ def _record_failure(
     return check
 
 
-def run_check(monitor: Monitor) -> Check:
+def run_check(
+    monitor: Monitor,
+    *,
+    job_id: UUID | None = None,
+    browser_session: BrowserSession | None = None,
+    before_request: BeforeRequest | None = None,
+) -> Check:
     session = object_session(monitor)
     if session is None:
         raise ValueError("run_check requires a Monitor attached to a SQLAlchemy session")
@@ -432,6 +480,7 @@ def run_check(monitor: Monitor) -> Check:
     monitor_id = monitor.id
     check = Check(
         monitor_id=monitor_id,
+        job_id=job_id,
         started_at=datetime.now(timezone.utc),
         status="running",
     )
@@ -441,7 +490,11 @@ def run_check(monitor: Monitor) -> Check:
     check_id = check.id
 
     try:
-        html, screenshot = _fetch_page(monitor)
+        html, screenshot = _fetch_page(
+            monitor,
+            browser_session=browser_session,
+            before_request=before_request,
+        )
         prepared = _prepare_check(session, monitor, screenshot, html)
     except SQLAlchemyError:
         session.rollback()

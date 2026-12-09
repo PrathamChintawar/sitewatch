@@ -110,6 +110,7 @@ def test_run_check_saves_baseline_change_and_trigger_matches(
 
     with session_factory() as session:
         monitor = _new_monitor(session)
+        scheduled_time = monitor.next_check_at
         trigger = Rule(
             monitor_id=monitor.id,
             type="trigger",
@@ -145,7 +146,7 @@ def test_run_check_saves_baseline_change_and_trigger_matches(
             }
         ]
         assert monitor.last_checked_at is not None
-        assert monitor.next_check_at > monitor.last_checked_at
+        assert monitor.next_check_at.replace(tzinfo=timezone.utc) == scheduled_time
 
 
 def test_run_check_masks_active_selector_and_resets_baseline_on_options_change(
@@ -216,6 +217,7 @@ def test_run_check_persists_http_failure_and_advances_schedule(
         )
     with session_factory() as session:
         monitor = _new_monitor(session, use_js=use_js)
+        scheduled_time = monitor.next_check_at
         failed = pipeline.run_check(monitor)
         assert failed.status == "failed"
         assert failed.error == "HTTP response returned status 503"
@@ -223,7 +225,7 @@ def test_run_check_persists_http_failure_and_advances_schedule(
         assert session.scalars(select(Snapshot)).all() == []
         assert session.scalars(select(ChangeEvent)).all() == []
         assert monitor.last_checked_at is not None
-        assert monitor.next_check_at > monitor.last_checked_at
+        assert monitor.next_check_at.replace(tzinfo=timezone.utc) == scheduled_time
 
 
 def test_run_check_saves_js_screenshot_with_baseline_snapshot(
