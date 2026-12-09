@@ -123,6 +123,30 @@ scripts\run_http_worker.cmd
 scripts\run_browser_worker.cmd
 ```
 
+## Email digests
+
+Email delivery uses the Resend HTTP API through `httpx`; no SDK or dependency
+is needed. Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `APP_BASE_URL` in the
+worker environment. The API can start without these values, but the email
+worker fails clearly if any are missing. Never commit the API key.
+
+Users can choose hourly or daily digests through the authenticated
+`GET/PATCH /users/me/notification-preferences` endpoints; hourly is the default.
+Digests use fixed UTC windows. Change reports place typed changes first, include
+minor untyped blocks in a collapsed HTML section, and link to
+`APP_BASE_URL/changes/{event_id}`. Blocked/broken monitor alerts appear at the
+top of the digest. The worker caps outbound attempts at five per user per UTC
+day; notifications beyond the cap remain queued for the next eligible digest.
+Transient Resend failures use bounded exponential retries.
+
+Apply the email-delivery migration before starting the email worker, then run:
+
+```cmd
+scripts\run_email_worker.cmd
+```
+
+Email tests use `httpx.MockTransport`; they never send real email.
+
 Check and event history is available at
 `GET /monitors/{monitor_id}/checks` and
 `GET /monitors/{monitor_id}/change-events`. List routes accept `limit` (default

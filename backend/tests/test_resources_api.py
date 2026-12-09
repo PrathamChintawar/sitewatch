@@ -417,3 +417,40 @@ def test_not_relevant_is_idempotent_and_owner_scoped(api_context) -> None:
             )
         ).all()
         assert len(ignore_rules) == 1
+
+
+def test_notification_preferences_are_authenticated_and_user_scoped(api_context) -> None:
+    client, session_factory = api_context
+    user_a = _create_user(session_factory, "digest-a@example.test")
+    user_b = _create_user(session_factory, "digest-b@example.test")
+
+    read_default = client.get(
+        "/users/me/notification-preferences",
+        headers=_headers(user_a.id),
+    )
+    updated = client.patch(
+        "/users/me/notification-preferences",
+        headers=_headers(user_a.id),
+        json={"digest_cadence": "daily"},
+    )
+    read_updated = client.get(
+        "/users/me/notification-preferences",
+        headers=_headers(user_a.id),
+    )
+    read_other = client.get(
+        "/users/me/notification-preferences",
+        headers=_headers(user_b.id),
+    )
+    invalid = client.patch(
+        "/users/me/notification-preferences",
+        headers=_headers(user_a.id),
+        json={"digest_cadence": "weekly"},
+    )
+
+    assert read_default.status_code == 200
+    assert read_default.json() == {"digest_cadence": "hourly"}
+    assert updated.status_code == 200
+    assert updated.json() == {"digest_cadence": "daily"}
+    assert read_updated.json() == {"digest_cadence": "daily"}
+    assert read_other.json() == {"digest_cadence": "hourly"}
+    assert invalid.status_code == 422

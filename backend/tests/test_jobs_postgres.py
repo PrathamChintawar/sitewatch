@@ -14,10 +14,19 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.engine.jobs import claim_jobs
-from app.models import Base, DomainRateLimit, Job, Monitor, User
+from app.models import (
+    Base,
+    DomainRateLimit,
+    EmailDailyQuota,
+    Job,
+    Monitor,
+    Notification,
+    User,
+)
 from app.workers import scheduler
 from app.workers.domain_rate_limit import reserve_host_slot
 from app.workers.scheduler import schedule_due_monitors
+from app.workers.email_worker import _claim_user_notifications
 
 
 @pytest.fixture
@@ -233,3 +242,82 @@ def test_postgres_host_rate_limit_is_shared_between_workers(
         assert row.next_allowed_at.astimezone(timezone.utc) == now + timedelta(
             seconds=2
         )
+
+
+def test_concurrent_email_workers_respect_user_daily_cap(
+    postgres_session_factory: sessionmaker[Session],
+) -> None:
+    now = datetime.now(timezone.utc)
+    window_start = now.replace(minute=0, second=0, microsecond=0)
+    created_at = window_start - timedelta(minutes=1)
+    user_id = uuid4()
+    monitor_id = uuid4()
+    notifications = [
+        Notification(
+            monitor_id=monitor_id,
+            channel="email",
+            status="pending",
+            payload={"type": "monitor_status_changed", "new_status": "blocked"},
+            created_at=created_at,
+            next_attempt_at=created_at,
+        )
+        for _ in range(2)
+    ]
+    with postgres_session_factory.begin() as session:
+        session.add(
+            User(
+                id=user_id,
+                email=f"{user_id}@example.test",
+                email_digest_cadence="hourly",
+                created_at=now,
+            )
+        )
+        session.flush()
+        session.add(
+            Monitor(
+                id=monitor_id,
+                user_id=user_id,
+                url="https://example.test/",
+                frequency_seconds=300,
+                use_js=False,
+                status="active",
+                next_check_at=now,
+            )
+        )
+        session.flush()
+        session.add_all(notifications)
+        session.add(
+            EmailDailyQuota(
+                user_id=user_id,
+                utc_date=now.date(),
+                attempts=4,
+            )
+        )
+
+    barrier = threading.Barrier(2)
+
+    def claim_digest() -> list[UUID]:
+        barrier.wait(timeout=10)
+        return _claim_user_notifications(
+            postgres_session_factory,
+            user_id,
+            now=now,
+            max_attempts=5,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: claim_digest(), range(2)))
+
+    claimed_ids = [notification_id for result in results for notification_id in result]
+    assert len(claimed_ids) == 2
+    assert len(set(claimed_ids)) == 2
+    assert sorted(len(result) for result in results) == [0, 2]
+    with postgres_session_factory() as session:
+        quota = session.get(EmailDailyQuota, (user_id, now.date()))
+        persisted = session.scalars(
+            select(Notification).where(Notification.monitor_id == monitor_id)
+        ).all()
+        assert quota is not None
+        assert quota.attempts == 5
+        assert len(persisted) == 2
+        assert all(notification.status == "sending" for notification in persisted)

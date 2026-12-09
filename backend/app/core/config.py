@@ -8,6 +8,9 @@ class Settings(BaseSettings):
     database_url: str
     app_env: str = "development"
     snapshot_dir: str = "./snapshots"
+    resend_api_key: SecretStr | None = None
+    resend_from_email: str | None = None
+    app_base_url: str | None = None
     auth_secret: SecretStr | None = None
     auth_issuer: str | None = None
     auth_audience: str | None = None
@@ -18,11 +21,17 @@ class Settings(BaseSettings):
     job_retry_base_seconds: float = Field(default=5, gt=0)
     job_retry_max_seconds: float = Field(default=300, gt=0)
     domain_min_delay_seconds: float = Field(default=1, gt=0)
+    email_worker_poll_seconds: float = Field(default=30, gt=0)
+    email_max_attempts: int = Field(default=5, ge=1)
+    email_retry_base_seconds: float = Field(default=5, gt=0)
+    email_retry_max_seconds: float = Field(default=300, gt=0)
 
     @model_validator(mode="after")
     def validate_retry_bounds(self) -> "Settings":
         if self.job_retry_max_seconds < self.job_retry_base_seconds:
             raise ValueError("job retry cap must be at least the base delay")
+        if self.email_retry_max_seconds < self.email_retry_base_seconds:
+            raise ValueError("email retry cap must be at least the base delay")
         return self
 
 

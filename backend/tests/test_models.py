@@ -7,6 +7,7 @@ from app.models import (
     ChangeEvent,
     Check,
     DomainRateLimit,
+    EmailDailyQuota,
     Job,
     Mask,
     Monitor,
@@ -31,6 +32,7 @@ def test_all_models_register_and_relationships_configure() -> None:
         "notifications",
         "jobs",
         "domain_rate_limits",
+        "email_daily_quotas",
     }
     assert Monitor.user.property.mapper.class_ is User
     assert Monitor.masks.property.mapper.class_ is Mask
@@ -41,17 +43,22 @@ def test_all_models_register_and_relationships_configure() -> None:
     assert Check.snapshot.property.mapper.class_ is Snapshot
     assert ChangeEvent.notifications.property.mapper.class_ is Notification
     assert DomainRateLimit.__tablename__ == "domain_rate_limits"
+    assert EmailDailyQuota.__tablename__ == "email_daily_quotas"
 
 
 def test_requested_database_indexes_are_present() -> None:
     monitor_indexes = {index.name for index in Monitor.__table__.indexes}
     check_indexes = {index.name for index in Check.__table__.indexes}
     job_indexes = {index.name for index in Job.__table__.indexes}
+    notification_indexes = {
+        index.name for index in Notification.__table__.indexes
+    }
 
     assert "ix_monitors_next_check_at" in monitor_indexes
     assert "ix_checks_monitor_id_started_at" in check_indexes
     assert "ix_jobs_queue_status_run_at" in job_indexes
     assert "ix_jobs_locked_at" in job_indexes
+    assert "ix_notifications_email_delivery" in notification_indexes
     assert next(
         index
         for index in Check.__table__.indexes

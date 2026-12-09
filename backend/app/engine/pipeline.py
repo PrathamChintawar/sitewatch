@@ -32,7 +32,15 @@ from app.engine.triggers import Trigger, evaluate_trigger
 from app.engine.typed import TypedChange, extract_typed_changes
 from app.engine.volatility import Mask as EngineMask
 from app.engine.volatility import apply_masks
-from app.models import ChangeEvent, Check, Mask, Monitor, Rule, Snapshot
+from app.models import (
+    ChangeEvent,
+    Check,
+    Mask,
+    Monitor,
+    Notification,
+    Rule,
+    Snapshot,
+)
 from app.storage.disk import DiskStorage
 
 _BLOCK_KINDS = {"heading", "paragraph", "list_item", "table_row"}
@@ -273,6 +281,43 @@ def _serialize_report(
     report: ChangeReport,
     matched_trigger_ids: list[UUID],
 ) -> dict[str, Any]:
+    minor_changes: list[dict[str, str | None]] = []
+    for block in report.added:
+        if not extract_typed_changes(
+            ChangeReport([block], [], [], report.summary)
+        ):
+            minor_changes.append(
+                {
+                    "operation": "added",
+                    "kind": block.kind,
+                    "before": None,
+                    "after": block.text,
+                }
+            )
+    for block in report.removed:
+        if not extract_typed_changes(
+            ChangeReport([], [block], [], report.summary)
+        ):
+            minor_changes.append(
+                {
+                    "operation": "removed",
+                    "kind": block.kind,
+                    "before": block.text,
+                    "after": None,
+                }
+            )
+    for change in report.modified:
+        if not extract_typed_changes(
+            ChangeReport([], [], [change], report.summary)
+        ):
+            minor_changes.append(
+                {
+                    "operation": "modified",
+                    "kind": change.new.kind,
+                    "before": change.old.text,
+                    "after": change.new.text,
+                }
+            )
     return {
         "summary": report.summary,
         "added": [asdict(block) for block in report.added],
@@ -286,6 +331,7 @@ def _serialize_report(
             for change in report.modified
         ],
         "matched_trigger_rule_ids": [str(rule_id) for rule_id in matched_trigger_ids],
+        "minor_changes": minor_changes,
     }
 
 
@@ -412,12 +458,26 @@ def _finish_check(
         )
     if prepared.change_event is not None:
         report, typed_changes = prepared.change_event
+        event = ChangeEvent(
+            monitor_id=monitor.id,
+            check_id=check.id,
+            report=report,
+            typed_changes=typed_changes,
+        )
+        session.add(event)
+        session.flush()
         session.add(
-            ChangeEvent(
+            Notification(
                 monitor_id=monitor.id,
-                check_id=check.id,
-                report=report,
-                typed_changes=typed_changes,
+                change_event_id=event.id,
+                channel="email",
+                status="pending",
+                created_at=datetime.now(timezone.utc),
+                next_attempt_at=datetime.now(timezone.utc),
+                payload={
+                    "type": "change_event",
+                    "change_event_id": str(event.id),
+                },
             )
         )
 

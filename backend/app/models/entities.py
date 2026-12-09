@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -27,6 +28,12 @@ from app.models.base import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "email_digest_cadence IN ('hourly', 'daily')",
+            name="ck_users_email_digest_cadence",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(
         Uuid(as_uuid=True),
@@ -35,6 +42,12 @@ class User(Base):
         server_default=text("gen_random_uuid()"),
     )
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
+    email_digest_cadence: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default="hourly",
+        server_default=text("'hourly'"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -212,6 +225,29 @@ class DomainRateLimit(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+
+
+class EmailDailyQuota(Base):
+    __tablename__ = "email_daily_quotas"
+    __table_args__ = (
+        CheckConstraint(
+            "attempts >= 0",
+            name="ck_email_daily_quotas_attempts_nonnegative",
+        ),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    utc_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
     )
 
 
@@ -434,12 +470,27 @@ class Notification(Base):
             name="ck_notifications_channel_nonempty",
         ),
         CheckConstraint(
-            "status IN ('pending', 'sent', 'failed')",
+            "status IN ('pending', 'sending', 'sent', 'failed')",
             name="ck_notifications_status",
+        ),
+        CheckConstraint(
+            "(status = 'sending' AND locked_at IS NOT NULL) "
+            "OR (status != 'sending' AND locked_at IS NULL)",
+            name="ck_notifications_lock_state",
         ),
         CheckConstraint(
             "jsonb_typeof(payload) = 'object'",
             name="ck_notifications_payload_object",
+        ),
+        CheckConstraint(
+            "attempts >= 0",
+            name="ck_notifications_attempts_nonnegative",
+        ),
+        Index(
+            "ix_notifications_email_delivery",
+            "channel",
+            "status",
+            "next_attempt_at",
         ),
     )
 
@@ -468,11 +519,27 @@ class Notification(Base):
         default="pending",
         server_default=text("'pending'"),
     )
+    attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
+    )
+    next_attempt_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=func.now(),
+        server_default=func.now(),
+    )
+    locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
     sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),

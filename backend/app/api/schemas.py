@@ -203,3 +203,13 @@ class ChangeEventResponse(BaseModel):
 class NotRelevantResponse(BaseModel):
     change_event: ChangeEventResponse
     rule: RuleResponse
+
+
+class NotificationPreferencesUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    digest_cadence: Literal["hourly", "daily"]
+
+
+class NotificationPreferencesResponse(BaseModel):
+    digest_cadence: Literal["hourly", "daily"]

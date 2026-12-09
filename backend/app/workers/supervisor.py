@@ -263,21 +263,33 @@ def _transition_monitor(
         .values(status=new_status)
     )
     if result.rowcount == 1:
-        session.add(
-            Notification(
-                monitor_id=monitor_id,
-                change_event_id=None,
-                channel="in_app",
-                status="pending",
-                created_at=datetime.now(timezone.utc),
-                payload={
-                    "type": "monitor_status_changed",
-                    "monitor_id": str(monitor_id),
-                    "previous_status": "active",
-                    "new_status": new_status,
-                    "reason": _safe_error(reason),
-                },
-            )
+        payload = {
+            "type": "monitor_status_changed",
+            "monitor_id": str(monitor_id),
+            "previous_status": "active",
+            "new_status": new_status,
+            "reason": _safe_error(reason),
+        }
+        created_at = datetime.now(timezone.utc)
+        session.add_all(
+            [
+                Notification(
+                    monitor_id=monitor_id,
+                    change_event_id=None,
+                    channel="in_app",
+                    status="pending",
+                    created_at=created_at,
+                    payload=payload,
+                ),
+                Notification(
+                    monitor_id=monitor_id,
+                    change_event_id=None,
+                    channel="email",
+                    status="pending",
+                    created_at=created_at,
+                    payload=payload,
+                ),
+            ]
         )
 
 

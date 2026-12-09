@@ -18,7 +18,17 @@ from sqlalchemy.types import JSON
 
 from app.engine import pipeline
 from app.engine.fetcher import BrowserFetchResult, HttpFetchResult
-from app.models import Base, ChangeEvent, Check, Mask, Monitor, Rule, Snapshot, User
+from app.models import (
+    Base,
+    ChangeEvent,
+    Check,
+    Mask,
+    Monitor,
+    Notification,
+    Rule,
+    Snapshot,
+    User,
+)
 
 
 @compiles(JSONB, "sqlite")
@@ -98,7 +108,10 @@ def test_run_check_saves_baseline_change_and_trigger_matches(
         [
             "<html><main><p>Price $10</p></main></html>",
             "<html><main><p>Price $10</p></main></html>",
-            "<html><main><p>Sale price $8</p></main></html>",
+            (
+                "<html><main><p>Sale price $8</p>"
+                "<p>Special announcement</p></main></html>"
+            ),
         ]
     )
     monkeypatch.setattr(
@@ -145,6 +158,19 @@ def test_run_check_saves_baseline_change_and_trigger_matches(
                 "currency": "USD",
             }
         ]
+        assert events[0].report["minor_changes"] == [
+            {
+                "operation": "added",
+                "kind": "paragraph",
+                "before": None,
+                "after": "Special announcement",
+            }
+        ]
+        email_notifications = session.scalars(
+            select(Notification).where(Notification.channel == "email")
+        ).all()
+        assert len(email_notifications) == 1
+        assert email_notifications[0].change_event_id == events[0].id
         assert monitor.last_checked_at is not None
         assert monitor.next_check_at.replace(tzinfo=timezone.utc) == scheduled_time
 

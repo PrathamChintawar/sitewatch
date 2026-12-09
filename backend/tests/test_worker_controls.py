@@ -154,9 +154,15 @@ def test_blocked_transition_creates_one_monitor_notification(
         assert persisted_monitor.status == "blocked"
         assert persisted_job is not None
         assert persisted_job.status == "failed"
-        assert len(notifications) == 1
-        assert notifications[0].change_event_id is None
-        assert notifications[0].payload["new_status"] == "blocked"
+        assert {notification.channel for notification in notifications} == {
+            "in_app",
+            "email",
+        }
+        assert all(notification.change_event_id is None for notification in notifications)
+        assert all(
+            notification.payload["new_status"] == "blocked"
+            for notification in notifications
+        )
 
 
 def test_transient_failure_requeues_and_exhaustion_breaks_monitor(
@@ -234,7 +240,10 @@ def test_transient_failure_requeues_and_exhaustion_breaks_monitor(
         assert persisted_monitor.status == "broken"
         assert persisted_job is not None
         assert persisted_job.status == "failed"
-        assert len(notifications) == 1
+        assert {notification.channel for notification in notifications} == {
+            "in_app",
+            "email",
+        }
 
 
 def test_blocked_jobs_are_suppressed_but_paused_jobs_drain(
