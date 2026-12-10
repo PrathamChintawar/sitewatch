@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { AlertCircle, Check, ChevronDown, Clock3, Code2, Globe2, Plus, Sparkles, Trash2, Zap } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, Clock3, Code2, Globe2, LoaderCircle, Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -117,18 +117,18 @@ export function AddMonitorForm() {
       <Card className="border-[#e4e9e4] bg-white shadow-[0_18px_60px_-42px_rgba(20,42,35,0.2)]">
         <CardContent className="p-5 sm:p-7">
           <div className="flex items-start gap-3.5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eff4ed] text-[#466552]"><Globe2 className="size-5" /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf3fc] text-[#49658c]"><Globe2 className="size-5" /></span>
             <div><h2 className="font-semibold tracking-tight">Page details</h2><p className="mt-1 text-sm text-[#7a857d]">Start with the web address you want us to check.</p></div>
           </div>
           <div className="mt-6 grid gap-5 sm:grid-cols-[1fr_220px]">
             <label className="block text-sm font-medium text-[#46534c]">Page URL<span className="ml-1 text-[#ba614d]">*</span>
-              <input name="url" type="url" required placeholder="https://example.com/product" autoComplete="url" className="mt-2 h-12 w-full rounded-xl border border-[#dfe5df] bg-[#fbfcfa] px-4 text-sm text-[#1c2b25] outline-none transition focus:border-[#78977e] focus:ring-4 focus:ring-[#e9f1e8]" />
+              <input name="url" type="url" required placeholder="https://example.com/product" autoComplete="url" className="mt-2 h-12 w-full rounded-xl border border-[#dfe5df] bg-[#fbfcfa] px-4 text-sm text-[#1c2b25] outline-none transition focus:border-[var(--ring)] focus:ring-4 focus:ring-[#e9f1e8]" />
               <span className="mt-1.5 block text-xs font-normal text-[#939d96]">Paste a full URL starting with http:// or https://</span>
             </label>
             <label className="block text-sm font-medium text-[#46534c]">Check frequency
               <span className="relative mt-2 block">
                 <Clock3 className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#718078]" />
-                <select name="frequency_seconds" defaultValue="3600" className="h-12 w-full appearance-none rounded-xl border border-[#dfe5df] bg-[#fbfcfa] pl-10 pr-10 text-sm text-[#1c2b25] outline-none transition focus:border-[#78977e] focus:ring-4 focus:ring-[#e9f1e8]">
+                <select name="frequency_seconds" defaultValue="3600" className="h-12 w-full appearance-none rounded-xl border border-[#dfe5df] bg-[#fbfcfa] pl-10 pr-10 text-sm text-[#1c2b25] outline-none transition focus:border-[var(--ring)] focus:ring-4 focus:ring-[#e9f1e8]">
                   {frequencies.map((frequency) => <option key={frequency.seconds} value={frequency.seconds}>{frequency.label}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#88938b]" />
@@ -139,7 +139,7 @@ export function AddMonitorForm() {
 
           <div className="mt-6 border-t border-[#edf0ed] pt-5">
             <label className="block text-sm font-medium text-[#46534c]">Focus on part of the page <span className="font-normal text-[#9aa39c]">(optional)</span>
-              <input name="css_selector" type="text" placeholder="main .price, #availability" spellCheck={false} className="mt-2 h-11 w-full rounded-xl border border-[#dfe5df] bg-[#fbfcfa] px-4 font-mono text-sm text-[#1c2b25] outline-none transition placeholder:font-sans placeholder:text-[#a0a9a2] focus:border-[#78977e] focus:ring-4 focus:ring-[#e9f1e8]" />
+              <input name="css_selector" type="text" placeholder="main .price, #availability" spellCheck={false} className="mt-2 h-11 w-full rounded-xl border border-[#dfe5df] bg-[#fbfcfa] px-4 font-mono text-sm text-[#1c2b25] outline-none transition placeholder:font-sans placeholder:text-[#a0a9a2] focus:border-[var(--ring)] focus:ring-4 focus:ring-[#e9f1e8]" />
               <span className="mt-1.5 block text-xs font-normal text-[#939d96]">Add a CSS selector to watch just one section. Leave blank to watch the full page.</span>
             </label>
           </div>
@@ -150,16 +150,16 @@ export function AddMonitorForm() {
         <CardContent className="p-5 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eff4ed] text-[#466552]"><Code2 className="size-5" /></span>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf3fc] text-[#49658c]"><Code2 className="size-5" /></span>
               <div><h2 className="font-semibold tracking-tight">Page loading</h2><p className="mt-1 text-sm text-[#7a857d]">Choose how Sitewatch reads this page.</p></div>
             </div>
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#e5eae5] bg-[#fbfcfa] px-3.5 py-2.5">
-              <input name="use_js" type="checkbox" className="peer sr-only" />
-              <span aria-hidden="true" className="relative h-5 w-9 rounded-full bg-[#cbd3cc] transition peer-checked:bg-[#34584b] after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4" />
+              <input name="use_js" type="checkbox" role="switch" aria-label="Use JavaScript" className="switch-input peer sr-only" />
+              <span aria-hidden="true" className="switch-track switch-track-blue relative h-6 w-11 rounded-full transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--ring)] after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5" />
               <span className="text-sm font-medium text-[#4c5b53]">Use JavaScript</span>
             </label>
           </div>
-          <div className="ml-[54px] mt-2 flex items-start gap-2 text-xs leading-5 text-[#8a958d]"><Zap className="mt-0.5 size-3.5 shrink-0 text-[#bc9451]" /><p>Enable for pages that load or update content in your browser. Checks may take longer.</p></div>
+          <div className="ml-[54px] mt-2 flex items-start gap-2 text-xs leading-5 text-[#8a958d]"><Zap className="mt-0.5 size-3.5 shrink-0 text-[#6f8db8]" /><p>Enable for pages that load or update content in your browser. Checks may take longer.</p></div>
         </CardContent>
       </Card>
 
@@ -174,21 +174,21 @@ export function AddMonitorForm() {
           </div>
 
           {triggers.length === 0 ? (
-            <div className="mt-6 flex items-center gap-3 rounded-xl border border-dashed border-[#dfe5df] bg-[#fbfcfa] px-4 py-4 text-sm text-[#849087]"><span className="grid size-8 place-items-center rounded-lg bg-white text-[#718078]"><Sparkles className="size-4" /></span>No rules yet. Sitewatch will still track page changes.</div>
+            <div className="mt-6 flex items-center gap-3 rounded-xl border border-dashed border-[#dfe5df] bg-[#fbfcfa] px-4 py-4 text-sm text-[#849087]"><span className="grid size-8 place-items-center rounded-lg bg-white text-[#607da7]"><Sparkles className="size-4" /></span>No rules yet. Sitewatch will still track page changes.</div>
           ) : (
             <div className="mt-6 space-y-3">
               {triggers.map((trigger, index) => <div key={trigger.id} className="rounded-xl border border-[#e5eae5] bg-[#fcfdfb] p-4">
-                <div className="mb-4 flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8b958d]">Rule {index + 1}</p><button type="button" aria-label={`Remove rule ${index + 1}`} onClick={() => setTriggers((current) => current.filter((item) => item.id !== trigger.id))} className="grid size-8 place-items-center rounded-lg text-[#98a19b] transition hover:bg-[#f7ece9] hover:text-[#a85443]"><Trash2 className="size-4" /></button></div>
-                <select aria-label={`Trigger type ${index + 1}`} value={trigger.type} onChange={(event) => updateTrigger(trigger.id, { type: event.target.value as TriggerType })} className="h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm text-[#35453d] outline-none focus:border-[#78977e] sm:max-w-xs">
+                <div className="mb-4 flex items-center justify-between"><p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8b958d]">Rule {index + 1}</p><button type="button" aria-label={`Remove rule ${index + 1}`} onClick={() => setTriggers((current) => current.filter((item) => item.id !== trigger.id))} className="grid size-8 place-items-center rounded-lg text-[var(--danger-ink)] transition hover:bg-[var(--danger-soft)] hover:text-[var(--danger-ink)]"><Trash2 className="size-4" /></button></div>
+                <select aria-label={`Trigger type ${index + 1}`} value={trigger.type} onChange={(event) => updateTrigger(trigger.id, { type: event.target.value as TriggerType })} className="h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm text-[#35453d] outline-none focus:border-[var(--ring)] sm:max-w-xs">
                   <option value="keyword_appears">Keyword appears</option><option value="keyword_disappears">Keyword disappears</option><option value="regex_match">Text matches a pattern</option><option value="numeric_threshold">Number crosses a threshold</option>
                 </select>
-                {(trigger.type === "keyword_appears" || trigger.type === "keyword_disappears") && <label className="mt-3 block text-xs font-medium text-[#69766d]">Keyword<input aria-label={`Keyword for rule ${index + 1}`} value={trigger.keyword} onChange={(event) => updateTrigger(trigger.id, { keyword: event.target.value })} placeholder="e.g. sold out" className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[#78977e] sm:max-w-lg" /></label>}
-                {trigger.type === "regex_match" && <label className="mt-3 block text-xs font-medium text-[#69766d]">Regular expression<input aria-label={`Pattern for rule ${index + 1}`} value={trigger.pattern} onChange={(event) => updateTrigger(trigger.id, { pattern: event.target.value })} placeholder="e.g. Limited stock" spellCheck={false} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 font-mono text-sm outline-none focus:border-[#78977e]" /><span className="mt-1 block font-normal text-[#939d96]">Matches text added or removed in the page.</span></label>}
+                {(trigger.type === "keyword_appears" || trigger.type === "keyword_disappears") && <label className="mt-3 block text-xs font-medium text-[#69766d]">Keyword<input aria-label={`Keyword for rule ${index + 1}`} value={trigger.keyword} onChange={(event) => updateTrigger(trigger.id, { keyword: event.target.value })} placeholder="e.g. sold out" className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[var(--ring)] sm:max-w-lg" /></label>}
+                {trigger.type === "regex_match" && <label className="mt-3 block text-xs font-medium text-[#69766d]">Regular expression<input aria-label={`Pattern for rule ${index + 1}`} value={trigger.pattern} onChange={(event) => updateTrigger(trigger.id, { pattern: event.target.value })} placeholder="e.g. Limited stock" spellCheck={false} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 font-mono text-sm outline-none focus:border-[var(--ring)]" /><span className="mt-1 block font-normal text-[#939d96]">Matches text added or removed in the page.</span></label>}
                 {trigger.type === "numeric_threshold" && <div className="mt-3 grid gap-3 sm:grid-cols-[140px_145px_1fr_110px]">
-                  <label className="text-xs font-medium text-[#69766d]">Value<select value={trigger.valueType} onChange={(event) => updateTrigger(trigger.id, { valueType: event.target.value as TriggerDraft["valueType"] })} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[#78977e]"><option value="price">Price</option><option value="number">Number</option></select></label>
-                  <label className="text-xs font-medium text-[#69766d]">Compare<select aria-label={`Threshold direction ${index + 1}`} value={trigger.operator} onChange={(event) => updateTrigger(trigger.id, { operator: event.target.value as "<" | ">" })} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[#78977e]"><option value="<">Less than</option><option value=">">Greater than</option></select></label>
-                  <label className="text-xs font-medium text-[#69766d]">Threshold<input type="number" step="any" value={trigger.threshold} onChange={(event) => updateTrigger(trigger.id, { threshold: event.target.value })} placeholder="100" className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[#78977e]" /></label>
-                  {trigger.valueType === "price" && <label className="text-xs font-medium text-[#69766d]">Currency<input value={trigger.currency} onChange={(event) => updateTrigger(trigger.id, { currency: event.target.value.toUpperCase().slice(0, 3) })} placeholder="USD" maxLength={3} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm uppercase outline-none focus:border-[#78977e]" /></label>}
+                  <label className="text-xs font-medium text-[#69766d]">Value<select value={trigger.valueType} onChange={(event) => updateTrigger(trigger.id, { valueType: event.target.value as TriggerDraft["valueType"] })} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[var(--ring)]"><option value="price">Price</option><option value="number">Number</option></select></label>
+                  <label className="text-xs font-medium text-[#69766d]">Compare<select aria-label={`Threshold direction ${index + 1}`} value={trigger.operator} onChange={(event) => updateTrigger(trigger.id, { operator: event.target.value as "<" | ">" })} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[var(--ring)]"><option value="<">Less than</option><option value=">">Greater than</option></select></label>
+                  <label className="text-xs font-medium text-[#69766d]">Threshold<input type="number" step="any" value={trigger.threshold} onChange={(event) => updateTrigger(trigger.id, { threshold: event.target.value })} placeholder="100" className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm outline-none focus:border-[var(--ring)]" /></label>
+                  {trigger.valueType === "price" && <label className="text-xs font-medium text-[#69766d]">Currency<input value={trigger.currency} onChange={(event) => updateTrigger(trigger.id, { currency: event.target.value.toUpperCase().slice(0, 3) })} placeholder="USD" maxLength={3} className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe5df] bg-white px-3 text-sm uppercase outline-none focus:border-[var(--ring)]" /></label>}
                 </div>}
               </div>)}
             </div>
@@ -199,11 +199,11 @@ export function AddMonitorForm() {
       <input type="hidden" name="trigger_rules" value={triggerPayload} />
       {(error || state?.partial) && <div role="alert" className={`flex items-start gap-2.5 rounded-xl border px-4 py-3.5 text-sm leading-5 ${state?.partial ? "border-[#eadcc3] bg-[#fffaf1] text-[#78613e]" : "border-[#efdad5] bg-[#fff8f6] text-[#9d4c3b]"}`}><AlertCircle className="mt-0.5 size-4 shrink-0" /><p>{error ?? state?.partial}</p></div>}
       {state?.partial ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4e9e4] bg-white p-4"><p className="text-sm text-[#637168]">Your monitor is saved. You can continue to your watchlist.</p><Link href="/dashboard" className="inline-flex h-10 items-center justify-center rounded-lg bg-[#102d2a] px-4 text-sm font-medium text-[#d6f36a] shadow-sm transition hover:bg-[#21443e]">Go to watchlist</Link></div>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4e9e4] bg-white p-4"><p className="text-sm text-[#637168]">Your monitor is saved. You can continue to your watchlist.</p><Link href="/dashboard" className="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--primary)] px-4 text-sm font-medium text-[var(--primary-foreground)] shadow-sm transition hover:opacity-90">Go to watchlist</Link></div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e4e9e4] bg-white p-4 sm:px-5">
-          <p className="flex items-center gap-2 text-xs text-[#7d8980]"><Check className="size-4 text-[#66846b]" />You can pause or edit monitors later.</p>
-          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row"><Button type="button" variant="ghost" className="text-[#69766d]" onClick={() => router.push("/dashboard")}>Cancel</Button><Button type="submit" disabled={pending} className="h-11 bg-[#102d2a] px-5 text-[#d6f36a] hover:bg-[#21443e]">{pending ? "Saving monitor…" : "Create monitor"}<Plus className="size-4" /></Button></div>
+          <p className="flex items-center gap-2 text-xs text-[#7d8980]"><Check className="size-4 text-[#607da7]" />You can pause or edit monitors later.</p>
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row"><Button type="button" variant="ghost" className="text-[#69766d]" onClick={() => router.push("/dashboard")}>Cancel</Button><Button type="submit" disabled={pending} className="h-11 bg-[var(--primary)] px-5 text-[var(--primary-foreground)] hover:opacity-90 disabled:opacity-80">{pending ? "Saving monitor..." : "Create monitor"}{pending ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}</Button></div>
         </div>
       )}
     </form>

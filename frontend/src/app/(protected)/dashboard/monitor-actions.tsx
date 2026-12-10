@@ -17,6 +17,12 @@ export function MonitorActions({ monitorId, hostname, status }: { monitorId: str
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
+    if (!result) return;
+    const timeout = window.setTimeout(() => setResult(null), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [result]);
+
+  useEffect(() => {
     if (!open) return;
     function closeMenu(event: MouseEvent | KeyboardEvent) {
       if (event instanceof KeyboardEvent && event.key === "Escape") setOpen(false);
@@ -69,12 +75,12 @@ export function MonitorActions({ monitorId, hostname, status }: { monitorId: str
         <button role="menuitem" type="button" disabled={pending || status !== "active"} onClick={checkNow} className={menuItem}><LoaderCircle className={`size-4 text-[var(--muted)] ${pending ? "animate-spin" : "hidden"}`} /><ScanEye className={`size-4 text-[var(--muted)] ${pending ? "hidden" : ""}`} />Check now</button>
         <button role="menuitem" type="button" disabled={pending} onClick={toggleStatus} className={menuItem}>{status === "active" ? <Pause className="size-4 text-[var(--muted)]" /> : <PlayCircle className="size-4 text-[var(--muted)]" />}{status === "active" ? "Pause monitoring" : "Resume monitoring"}</button>
         <div className="my-1.5 border-t border-[var(--line)]" />
-        <button role="menuitem" type="button" disabled={pending} onClick={() => { setOpen(false); setResult(null); setConfirming(true); }} className={`${menuItem} text-[#a44e3c] hover:bg-[#fff1ed]`}><Trash2 className="size-4" />Delete monitor</button>
+        <button role="menuitem" type="button" disabled={pending} onClick={() => { setOpen(false); setResult(null); setConfirming(true); }} className={`${menuItem} !text-[var(--danger-ink)] hover:!bg-[var(--danger-soft)]`}><Trash2 className="size-4" />Delete monitor</button>
       </div>}
-      {!confirming && result && <span role={result.error ? "alert" : "status"} className={`absolute right-0 top-11 z-20 w-64 rounded-lg border bg-[var(--surface)] px-3 py-2 text-xs shadow-lg ${result.error ? "border-[#efd9d4] text-[#a44e3c]" : "border-[#dce9db] text-[#4d7150]"}`}>{result.error ?? result.success}</span>}
     </div>
+    {!confirming && result && <div role={result.error ? "alert" : "status"} aria-live="polite" className={`fixed bottom-5 right-5 z-50 w-72 rounded-xl border px-4 py-3 text-sm shadow-lg ${result.error ? "border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)]" : "border-[var(--status-active-line)] bg-[var(--status-active-bg)] text-[var(--status-active-ink)]"}`}>{result.error ?? result.success}</div>}
     {confirming && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-5" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) setConfirming(false); }}>
-      <section role="alertdialog" aria-modal="true" aria-labelledby={`delete-title-${monitorId}`} className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-[var(--ink)] shadow-2xl"><h2 id={`delete-title-${monitorId}`} className="text-lg font-semibold">Delete this monitor?</h2><p className="mt-2 text-sm leading-6 text-[var(--muted)]">This will remove <strong className="font-semibold text-[var(--ink)]">{hostname}</strong> and its saved history and screenshots. This can’t be undone.</p><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} disabled={pending} className="h-10 rounded-lg border border-[var(--line)] px-4 text-sm hover:bg-[var(--page)]">Cancel</button><button type="button" onClick={remove} disabled={pending} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#a44e3c] px-4 text-sm font-semibold text-white hover:bg-[#8d4132] disabled:opacity-60">{pending ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}Delete monitor</button></div>{result?.error && <p role="alert" className="mt-4 text-sm text-red-600">{result.error}</p>}</section>
+      <section role="alertdialog" aria-modal="true" aria-labelledby={`delete-title-${monitorId}`} className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-[var(--ink)] shadow-2xl"><h2 id={`delete-title-${monitorId}`} className="text-lg font-semibold">Delete this monitor?</h2><p className="mt-2 text-sm leading-6 text-[var(--muted)]">This will remove <strong className="font-semibold text-[var(--ink)]">{hostname}</strong> and its saved history and screenshots. This can’t be undone.</p><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setConfirming(false)} disabled={pending} className="h-10 rounded-lg border border-[var(--line)] px-4 text-sm hover:bg-[var(--page)]">Cancel</button><button type="button" onClick={remove} disabled={pending} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--danger)] px-4 text-sm font-semibold text-[var(--danger-foreground)] transition hover:opacity-90 disabled:opacity-60">{pending ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}Delete monitor</button></div>{result?.error && <p role="alert" className="mt-4 text-sm text-red-600">{result.error}</p>}</section>
     </div>}
   </>;
 }

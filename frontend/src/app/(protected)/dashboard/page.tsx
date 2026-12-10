@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, Plus, ShieldAlert, PauseCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,10 +11,10 @@ const PAGE_SIZE = 25;
 type StatusLabel = "active" | "blocked" | "broken" | "paused" | "unknown";
 
 const statusPresentation: Record<StatusLabel, { label: string; className: string; icon: LucideIcon }> = {
-  active: { label: "Active", className: "border-[#dce9db] bg-[#f1f8ef] text-[#4d7150]", icon: CheckCircle2 },
+  active: { label: "Active", className: "border-[var(--status-active-line)] bg-[var(--status-active-bg)] text-[var(--status-active-ink)]", icon: CheckCircle2 },
   blocked: { label: "Blocked", className: "border-[#f0e2c9] bg-[#fff8eb] text-[#92703c]", icon: ShieldAlert },
   broken: { label: "Broken", className: "border-[#efd9d4] bg-[#fff5f2] text-[#a85b4a]", icon: AlertCircle },
-  paused: { label: "Paused", className: "border-[#e2e7e3] bg-[#f4f6f4] text-[#6f7b73]", icon: PauseCircle },
+  paused: { label: "Paused", className: "border-[var(--status-paused-line)] bg-[var(--status-paused-bg)] text-[var(--status-paused-ink)]", icon: PauseCircle },
   unknown: { label: "Unknown", className: "border-[#e2e7e3] bg-[#f4f6f4] text-[#6f7b73]", icon: Activity },
 };
 
@@ -58,7 +58,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
     <Card className="border-[#e5eae5] bg-white shadow-[0_12px_38px_-30px_rgba(20,42,35,0.22)] transition hover:border-[#d4dfd5] hover:shadow-[0_18px_42px_-30px_rgba(20,42,35,0.24)]">
       <CardContent className="monitor-card p-4 sm:p-5">
         <div className="flex items-start gap-3.5">
-          <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#f0f4ef] text-[#587363]"><Globe2 className="size-4.5" /></span>
+          <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#edf3fc] text-[#49658c]"><Globe2 className="size-4.5" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><a href={monitor.url} target="_blank" rel="noreferrer" className="group inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-[#24372e] hover:text-[#56765d]"><span className="truncate">{hostname}</span><ExternalLink className="size-3 shrink-0 opacity-0 transition group-hover:opacity-70" /></a><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${presentation.className}`}><StatusIcon className="size-3.5" />{presentation.label}</span></div>
             <p className="mt-1 truncate text-xs text-[#909a92]" title={monitor.url}>{monitor.url}</p>
@@ -71,7 +71,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
             {monitor.use_js && <span className="inline-flex items-center gap-1.5"><Code2 className="size-3.5 text-[#98a29b]" />JavaScript</span>}
             {monitor.css_selector && <span className="max-w-56 truncate rounded-md bg-[#f4f6f3] px-2 py-1 font-mono text-[11px] text-[#77847a]" title={monitor.css_selector}>{monitor.css_selector}</span>}
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#7d8880] sm:justify-end"><span title={monitor.last_checked_at ?? undefined}><span className="text-[#a0aaa2]">Last check</span> · {lastChecked}</span><span title={monitor.next_check_at}><span className="text-[#a0aaa2]">Next check</span> · {scheduledLabel(monitor.next_check_at)}</span></div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#7d8880] sm:justify-end"><span title={monitor.last_checked_at ?? undefined}><span className="text-[#a0aaa2]">Last check:</span> {lastChecked}</span><span title={monitor.next_check_at}><span className="text-[#a0aaa2]">Next check:</span> {scheduledLabel(monitor.next_check_at)}</span></div>
         </div>
       </CardContent>
     </Card>
@@ -79,7 +79,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
 }
 
 function AddMonitorLink() {
-  return <Link href="/monitors/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#102d2a] px-4 text-sm font-medium text-[#d6f36a] shadow-sm transition hover:bg-[#21443e]"><Plus className="size-4" />Add a monitor</Link>;
+  return <Link href="/monitors/new" className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-medium text-[var(--primary-foreground)] shadow-sm transition hover:opacity-90"><Plus className="size-4" />Add a monitor</Link>;
 }
 
 function EmptyState({ pageHasNoItems }: { pageHasNoItems: boolean }) {
@@ -104,7 +104,7 @@ function ListError({ message }: { message: string }) {
     <Card className="mt-8 border-[#eddbd5] bg-[#fffaf8] shadow-none">
       <CardContent className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
         <span className="grid size-11 place-items-center rounded-xl bg-[#f9e9e4] text-[#a95c49]"><AlertCircle className="size-5" /></span>
-        <h2 className="mt-4 text-base font-semibold text-[#613d34]">Couldn’t load your monitors</h2>
+        <h2 className="mt-4 text-base font-semibold text-[#613d34]">Couldnâ€™t load your monitors</h2>
         <p className="mt-2 max-w-md text-sm leading-6 text-[#8b655b]">{message}</p>
         <Link href="/dashboard?refresh=1" className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#e8d7d2] bg-white px-3.5 py-2 text-sm font-medium text-[#785146] transition hover:bg-[#fff4f0]">Try again<ArrowRight className="size-4" /></Link>
       </CardContent>
@@ -144,8 +144,8 @@ export default async function DashboardPage({
         <div>
           <p className="text-sm font-medium text-[#708078]">Your workspace</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-[#172522] sm:text-4xl">Watchlist</h1>
-          <p className="mt-2 text-sm text-[#748079]">A clear view of the pages you’re keeping an eye on.</p>
-          <p className="mt-1 text-xs text-[#89948c]">Active means scheduled for checks. Blocked or broken marks a check problem.</p>
+          <p className="mt-2 text-sm text-[#748079]">A clear view of the pages you are keeping an eye on.</p>
+          <p className="mt-1 max-w-xl text-xs leading-5 text-[#89948c]">Active means scheduled for checks. Blocked or broken marks a check problem.</p>
         </div>
         <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
           {!error && <span className="text-xs font-medium text-[#8a948d]">{total} {total === 1 ? "monitor" : "monitors"}</span>}
@@ -160,7 +160,7 @@ export default async function DashboardPage({
         <EmptyState pageHasNoItems={total > 0} />
       ) : (
         <>
-          <div className="space-y-3">
+          <div className="mt-8 space-y-3 sm:mt-10">
             {monitors.map((monitor) => <MonitorRow key={monitor.id} monitor={monitor} />)}
           </div>
           {pageCount > 1 && <nav aria-label="Monitor pages" className="mt-6 flex items-center justify-between rounded-xl border border-[#e5eae5] bg-white px-4 py-3">

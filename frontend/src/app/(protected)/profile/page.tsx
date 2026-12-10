@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+﻿import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DeleteAccount } from "@/app/(protected)/settings/delete-account";
 import { SettingsForm } from "@/app/(protected)/settings/settings-form";
@@ -35,7 +35,7 @@ export default async function ProfilePage() {
     <header className="border-b border-[var(--line)] pb-5"><h1 className="text-xl font-semibold tracking-[-.02em]">Profile</h1></header>
     {error && <p role="alert" className="mb-5 rounded-xl border border-[#efd9d4] bg-[#fff8f6] px-4 py-3 text-sm text-[#9d4c3b]">{error}</p>}
     <section className="flex items-center gap-4 border-b border-[var(--line)] py-6 sm:py-7">
-      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[#e7eee5] text-xl font-semibold text-[#46634c]">{initial}</span>
+      <span className="grid size-14 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-xl font-semibold text-[var(--ring)]">{initial}</span>
       <div className="min-w-0"><h2 className="truncate text-lg font-semibold">{name || "Add your name"}</h2><p className="mt-1 truncate text-sm text-[var(--muted)]">{profile?.email ?? session.user.email}</p>{joined && <p className="mt-1 text-xs text-[var(--muted)]">Member since {joined}</p>}</div>
     </section>
     <section className="border-b border-[var(--line)] py-6 sm:py-7">
@@ -45,6 +45,6 @@ export default async function ProfilePage() {
     </section>
     <section className="border-b border-[var(--line)] py-6 sm:py-7"><h2 className="font-semibold">Display</h2><p className="mt-1 text-sm text-[var(--muted)]">Saved in this browser.</p><DisplayPreferences /></section>
     <section className="border-b border-[var(--line)] py-6 sm:py-7"><h2 className="font-semibold">Email preferences</h2><p className="mt-1 text-sm text-[var(--muted)]">Choose which monitor alerts you receive and how often change emails are grouped.</p>{preferences && <SettingsForm cadence={preferences.digest_cadence} enabled={preferences.email_notifications_enabled} changeAlertsEnabled={preferences.change_alerts_enabled} statusAlertsEnabled={preferences.status_alerts_enabled} />}</section>
-    <section className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:py-7"><div><h2 className="font-semibold text-[#a44e3c]">Delete account</h2><p className="mt-1 max-w-xl text-sm leading-6 text-[var(--muted)]">Permanently remove your account, monitors, history, masks, and screenshots.</p></div><DeleteAccount /></section>
+    <section className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between sm:py-7"><div><h2 className="font-semibold text-[var(--danger-ink)]">Delete account</h2><p className="mt-1 max-w-xl text-sm leading-6 text-[var(--muted)]">Permanently remove your account, monitors, history, masks, and screenshots.</p></div><DeleteAccount /></section>
   </div>;
 }

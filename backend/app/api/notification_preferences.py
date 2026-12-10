@@ -88,13 +88,13 @@ def confirm_email_unsubscribe(
 ) -> HTMLResponse:
     safe_token = html.escape(token, quote=True)
     return HTMLResponse(
-        "<!doctype html><html><body style='margin:0;background:#f3f6f3;font-family:Arial,sans-serif;color:#172522'>"
-        "<main style='max-width:520px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #e1e8e2;border-radius:16px'>"
-        "<p style='color:#466552;font-weight:700'>SITEWATCH</p><h1 style='font-size:25px'>Unsubscribe from email alerts?</h1>"
-        "<p style='line-height:1.6;color:#53645b'>This will stop change digests, monitor status alerts, and monitor activity emails."
+        "<!doctype html><html><body style='margin:0;background:#eef2f8;font-family:Arial,sans-serif;color:#172538'>"
+        "<main style='max-width:720px;margin:10vh auto;padding:48px;background:#fff;border:1px solid #d8e1ef;border-radius:20px'>"
+        "<p style='color:#526b91;font-size:16px;font-weight:700;letter-spacing:.12em'>SITEWATCH</p><h1 style='font-size:34px;line-height:1.2'>Unsubscribe from email alerts?</h1>"
+        "<p style='font-size:18px;line-height:1.75;color:#56647a'>This will stop change digests, monitor status alerts, and monitor activity emails."
         " You can turn them back on later in account settings.</p>"
         f"<form method='post' action='/users/me/unsubscribe'><input type='hidden' name='token' value='{safe_token}'>"
-        "<button style='border:0;border-radius:8px;padding:12px 18px;background:#102d2a;color:#d6f36a;font-weight:700;cursor:pointer'>Unsubscribe</button></form>"
+        "<button style='border:0;border-radius:10px;padding:16px 24px;background:#344d72;color:#fff;font-size:16px;font-weight:700;cursor:pointer'>Unsubscribe</button></form>"
         "</main></body></html>"
     )
 
@@ -145,10 +145,10 @@ async def unsubscribe_email_notifications(
         except (jwt.InvalidTokenError, ValueError):
             pass
     return HTMLResponse(
-        "<!doctype html><html><body style='margin:0;background:#f3f6f3;font-family:Arial,sans-serif;color:#172522'>"
-        "<main style='max-width:520px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #e1e8e2;border-radius:16px'>"
-        "<p style='color:#466552;font-weight:700'>SITEWATCH</p><h1 style='font-size:25px'>Email preferences updated</h1>"
-        f"<p style='line-height:1.6;color:#53645b'>{html.escape(message)}</p></main></body></html>"
+        "<!doctype html><html><body style='margin:0;background:#eef2f8;font-family:Arial,sans-serif;color:#172538'>"
+        "<main style='max-width:720px;margin:10vh auto;padding:48px;background:#fff;border:1px solid #d8e1ef;border-radius:20px'>"
+        "<p style='color:#526b91;font-size:16px;font-weight:700;letter-spacing:.12em'>SITEWATCH</p><h1 style='font-size:34px;line-height:1.2'>Email preferences updated</h1>"
+        f"<p style='font-size:18px;line-height:1.75;color:#56647a'>{html.escape(message)}</p></main></body></html>"
     )
 
 

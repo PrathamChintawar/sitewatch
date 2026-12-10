@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,12 +17,12 @@ export function WorkspaceSidebar({ email, signOutAction, children }: { email: st
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const nav = <>
-    <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-5 py-6 text-[var(--ink)]"><span className="grid size-9 place-items-center rounded-xl bg-[#102d2a] text-[#d6f36a]"><Activity className="size-4.5" /></span><span className="text-lg font-semibold tracking-[-.03em]">sitewatch</span></Link>
+    <Link href="/dashboard" onClick={() => setOpen(false)} className="flex items-center gap-2.5 px-5 py-6 text-[var(--ink)]"><span className="grid size-9 place-items-center rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)]"><Activity className="size-4.5" /></span><span className="text-lg font-semibold tracking-[-.03em]">sitewatch</span></Link>
     <div className="px-3 pt-4"><p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-[var(--muted)]">Workspace</p>{items.map(({ href, label, icon: Icon }) => {
       const active = pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
-      return <Link key={href} href={href} onClick={() => setOpen(false)} className={`mb-1 flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition ${active ? "bg-[#eaf1e8] font-semibold text-[#32563c] dark:bg-[#22352c] dark:text-[#dce8dc]" : "text-[var(--muted)] hover:bg-[var(--page)] hover:text-[var(--ink)]"}`}><Icon className="size-4" />{label}{active && <ChevronRight className="ml-auto size-3.5" />}</Link>;
+      return <Link key={href} href={href} onClick={() => setOpen(false)} className={`mb-1 flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition ${active ? "bg-[var(--accent)] font-semibold text-[var(--primary)]" : "text-[var(--muted)] hover:bg-[var(--page)] hover:text-[var(--ink)]"}`}><Icon className="size-4" />{label}{active && <ChevronRight className="ml-auto size-3.5" />}</Link>;
     })}</div>
-    <div className="mt-auto border-t border-[var(--line)] p-4"><div className="mb-3 flex items-center gap-3 rounded-lg px-2 py-2"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#e7eee5] text-xs font-semibold uppercase text-[#46634c]">{email.slice(0, 1)}</span><span className="min-w-0 truncate text-xs text-[var(--muted)]" title={email}>{email}</span></div><SignOutButton action={signOutAction} /></div>
+    <div className="mt-auto border-t border-[var(--line)] p-4"><div className="mb-3 flex items-center gap-3 rounded-lg px-2 py-2"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-xs font-semibold uppercase text-[var(--ring)]">{email.slice(0, 1)}</span><span className="min-w-0 truncate text-xs text-[var(--muted)]" title={email}>{email}</span></div><SignOutButton action={signOutAction} /></div>
   </>;
 
   return <div className="min-h-screen bg-[var(--page)] text-[var(--ink)] lg:pl-64">

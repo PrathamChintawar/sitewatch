@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useState, useTransition } from "react";
 import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
@@ -21,9 +21,9 @@ function AddMaskForm({ monitorId }: { monitorId: string }) {
         <input name="selector" placeholder=".price, #stock-status" maxLength={2000} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 font-mono text-xs text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
       </label>
       <label className="text-xs font-medium text-[#607067]">Reason
-        <input name="reason" placeholder="Changes often but aren’t meaningful" maxLength={500} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 text-sm text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
+        <input name="reason" placeholder="Changes often but arenâ€™t meaningful" maxLength={500} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 text-sm text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
       </label>
-      <button disabled={pending} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#17332e] px-4 text-sm font-medium text-[#d9f27b] transition hover:bg-[#294b40] disabled:opacity-60"><Plus className="size-4" />{pending ? "Adding…" : "Add mask"}</button>
+      <button disabled={pending} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#17332e] px-4 text-sm font-medium text-[#d9f27b] transition hover:bg-[#294b40] disabled:opacity-60"><Plus className="size-4" />{pending ? "Addingâ€¦" : "Add mask"}</button>
       {(selectorError || state?.error || state?.success) && <p role={state?.error || selectorError ? "alert" : "status"} className={`sm:col-span-3 text-sm ${state?.error || selectorError ? "text-[#a35645]" : "text-[#507050]"}`}>{selectorError ?? state?.error ?? state?.success}</p>}
     </form>
   );
@@ -41,7 +41,7 @@ function MaskControls({ monitorId, mask }: { monitorId: string; mask: MaskRespon
   });
   return <div className="flex items-center gap-1.5">
     <button type="button" disabled={pending} onClick={toggle} aria-label={`${mask.active ? "Disable" : "Enable"} mask`} className="grid size-9 place-items-center rounded-lg text-[#75847a] hover:bg-[#f0f4ef] hover:text-[#304e3a] disabled:opacity-50">{mask.active ? <Eye className="size-4" /> : <EyeOff className="size-4" />}</button>
-    {!confirmDelete ? <button type="button" disabled={pending} onClick={() => setConfirmDelete(true)} aria-label="Delete mask" className="grid size-9 place-items-center rounded-lg text-[#9b716a] hover:bg-[#fff1ed] hover:text-[#a44e3c] disabled:opacity-50"><Trash2 className="size-4" /></button> : <button type="button" disabled={pending} onClick={remove} className="rounded-md bg-[#a44e3c] px-2.5 py-1.5 text-xs font-medium text-white disabled:opacity-50">{pending ? "Deleting…" : "Confirm"}</button>}
+    {!confirmDelete ? <button type="button" disabled={pending} onClick={() => setConfirmDelete(true)} aria-label="Delete mask" className="grid size-9 place-items-center rounded-lg text-[var(--danger-ink)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-ink)] disabled:opacity-50"><Trash2 className="size-4" /></button> : <button type="button" disabled={pending} onClick={remove} className="rounded-md bg-[var(--danger)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-foreground)] disabled:opacity-60">{pending ? "Deletingâ€¦" : "Confirm"}</button>}
     {state?.error && <span role="alert" className="max-w-40 text-xs text-[#a35645]">{state.error}</span>}
   </div>;
 }
@@ -80,7 +80,7 @@ export function MasksEditor({ monitorId, masks, metadata }: { monitorId: string;
 function MaskRow({ mask, children }: { mask: MaskResponse; children?: React.ReactNode }) {
   return <article className="flex items-start gap-3 py-4 first:pt-5 last:pb-1">
     <span className={`mt-0.5 size-2.5 shrink-0 rounded-full ${mask.source === "auto" ? "bg-[#68a16e]" : "bg-[#5d91d1]"}`} />
-    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-[#304239]">{mask.source === "auto" ? "Automatic mask" : "Custom mask"}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${mask.source === "auto" ? "bg-[#eef6ec] text-[#557b58]" : "bg-[#eef4fb] text-[#557ba6]"}`}>{mask.source}</span><span className={`text-xs ${mask.active ? "text-[#68806c]" : "text-[#929b94]"}`}>{mask.active ? "Active" : "Inactive"}</span></div>
+    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-[#304239]">{mask.source === "auto" ? "Automatic mask" : "Custom mask"}</span><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${mask.source === "auto" ? "bg-[#eef6ec] text-[#557b58]" : "bg-[#eef4fb] text-[#557ba6]"}`}>{mask.source}</span><span className={`text-xs ${mask.active ? "text-[var(--ring)]" : "text-[#929b94]"}`}>{mask.active ? "Active" : "Inactive"}</span></div>
       <code className="mt-1.5 block break-all text-xs text-[#68786d]">{mask.selector ?? mask.dom_path ?? "Unknown target"}</code><p className="mt-1 text-xs leading-5 text-[#87938a]">{mask.reason || (mask.source === "auto" ? "Repeated change detected by Sitewatch." : "No reason provided.")}</p>
     </div>{children}
   </article>;

@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarClock, CheckCircle2, Clock3, FileText, History, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getMonitor, listChangeEvents, listChecks, SitewatchApiError, type ChangeEventResponse, type MonitorResponse } from "@/lib/api/client";
@@ -44,7 +44,7 @@ function modifiedBlocks(report: RecordValue): { before: TextBlock; after: TextBl
 
 function currencyPrefix(value: unknown): string {
   if (typeof value !== "string") return "";
-  const prefixes: Record<string, string> = { USD: "$", CAD: "CA$", AUD: "A$", EUR: "€", GBP: "£", INR: "₹", JPY: "¥" };
+  const prefixes: Record<string, string> = { USD: "$", CAD: "CA$", AUD: "A$", EUR: "â‚¬", GBP: "Â£", INR: "â‚¹", JPY: "Â¥" };
   return prefixes[value.toUpperCase()] ?? `${value.toUpperCase()} `;
 }
 
@@ -71,7 +71,7 @@ function kindLabel(kind: string): string {
 function CollapsedContext({ text, index }: { text: string; index: number }) {
   return (
     <details className="inline">
-      <summary aria-label={`Show unchanged context ${index + 1}`} className="inline cursor-pointer rounded px-1 text-[#8a948c] underline decoration-dotted underline-offset-2 hover:bg-[#eef2ee] hover:text-[#44554a]">…</summary>
+      <summary aria-label={`Show unchanged context ${index + 1}`} className="inline cursor-pointer rounded px-1 text-[#8a948c] underline decoration-dotted underline-offset-2 hover:bg-[#eef2ee] hover:text-[#44554a]">â€¦</summary>
       <span className="whitespace-pre-wrap text-[#647168]">{text}</span>
     </details>
   );
@@ -185,7 +185,7 @@ function ChangeEventCard({
 }
 
 function ErrorState({ message }: { message: string }) {
-  return <Card className="mt-8 border-[#efd9d4] bg-[#fff8f6] shadow-none"><CardContent className="flex min-h-52 flex-col items-center justify-center px-6 text-center"><p className="text-base font-semibold text-[#764c43]">Couldn’t load this history</p><p className="mt-2 text-sm text-[#8b655b]">{message}</p><Link href="/dashboard" className="mt-5 text-sm font-medium text-[#42644f] hover:text-[#274633]">Return to watchlist</Link></CardContent></Card>;
+  return <Card className="mt-8 border-[#efd9d4] bg-[#fff8f6] shadow-none"><CardContent className="flex min-h-52 flex-col items-center justify-center px-6 text-center"><p className="text-base font-semibold text-[#764c43]">Couldnâ€™t load this history</p><p className="mt-2 text-sm text-[#8b655b]">{message}</p><Link href="/dashboard" className="mt-5 text-sm font-medium text-[#42644f] hover:text-[#274633]">Return to watchlist</Link></CardContent></Card>;
 }
 
 export default async function MonitorHistoryPage({
@@ -229,7 +229,7 @@ export default async function MonitorHistoryPage({
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-9 sm:px-8 sm:py-12">
-      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-medium text-[#748079] transition-colors hover:text-[#102d2a]"><ArrowLeft className="size-4" />Back to watchlist</Link>
+      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-medium text-[#748079] transition-colors hover:text-[var(--primary)]"><ArrowLeft className="size-4" />Back to watchlist</Link>
       <div className="mt-7 flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0"><p className="text-sm font-medium text-[#708078]">Change history</p><h1 className="mt-1 truncate text-3xl font-semibold tracking-[-0.04em] text-[#172522] sm:text-4xl">{hostname}</h1>{monitor && <p className="mt-2 truncate text-sm text-[#849087]">{monitor.url}</p>}</div>
         {!error && <span className="inline-flex items-center gap-2 rounded-full border border-[#e2e8e2] bg-white px-3 py-1.5 text-xs font-medium text-[#738078]"><History className="size-3.5" />{total} {total === 1 ? "change" : "changes"}</span>}

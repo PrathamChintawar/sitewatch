@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 
@@ -45,7 +45,7 @@ export function DisplayPreferences() {
     </fieldset>
     <label className="flex items-center justify-between gap-4 self-start">
       <span><span className="block text-sm font-medium">Compact mode</span><span className="mt-1 block text-xs text-[var(--muted)]">Fit more monitors on the dashboard.</span></span>
-      <input type="checkbox" checked={compact} onChange={(event) => chooseCompact(event.target.checked)} className="size-4 accent-[#34584b]" />
+      <input type="checkbox" checked={compact} onChange={(event) => chooseCompact(event.target.checked)} className="size-4 accent-[var(--primary)]" />
     </label>
   </div>;
 }

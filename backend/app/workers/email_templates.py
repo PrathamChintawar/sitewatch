@@ -17,20 +17,20 @@ def render_transactional_email(
     safe_title = escape(title)
     safe_intro = escape(intro)
     html_parts = [
-        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\">",
-        "<div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\">",
-        "<tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr>",
-        "<tr><td style=\"padding:34px 30px 12px\"><h1 style=\"margin:0 0 14px;font-size:26px;line-height:1.25;color:#172522\">" + safe_title + "</h1><p style=\"margin:0;color:#53645b;font-size:15px;line-height:1.7\">" + safe_intro + "</p></td></tr>",
+        "<!doctype html><html><body style=\"margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#172538;font-size:17px\">",
+        "<div style=\"padding:48px 20px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:740px;margin:0 auto;background:#fff;border:1px solid #d8e1ef;border-radius:20px;overflow:hidden\">",
+        "<tr><td style=\"padding:28px 42px;background:#0e1117;color:#b9d0f5;font-size:22px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr>",
+        "<tr><td style=\"padding:42px 42px 16px\"><h1 style=\"margin:0 0 18px;font-size:34px;line-height:1.2;color:#172538\">" + safe_title + "</h1><p style=\"margin:0;color:#56647a;font-size:18px;line-height:1.75\">" + safe_intro + "</p></td></tr>",
     ]
     text_parts = [title, "", intro]
     if details:
-        html_parts.append("<tr><td style=\"padding:18px 30px 10px\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f6f8f6;border:1px solid #e7ece7;border-radius:10px\">")
+        html_parts.append("<tr><td style=\"padding:24px 42px 12px\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f3f6fb;border:1px solid #e1e8f2;border-radius:14px\">")
         text_parts.extend(["", "Details:"])
         for label, value in details:
             html_parts.append(
-                "<tr><td style=\"padding:11px 14px;border-bottom:1px solid #e7ece7;color:#697570;font-size:13px\">"
+                "<tr><td style=\"padding:15px 18px;border-bottom:1px solid #e1e8f2;color:#637089;font-size:15px\">"
                 + escape(label)
-                + "</td><td style=\"padding:11px 14px;border-bottom:1px solid #e7ece7;text-align:right;color:#172522;font-size:13px;font-weight:600;word-break:break-word\">"
+                + "</td><td style=\"padding:15px 18px;border-bottom:1px solid #e1e8f2;text-align:right;color:#172538;font-size:15px;font-weight:600;word-break:break-word\">"
                 + escape(value)
                 + "</td></tr>"
             )
@@ -38,9 +38,9 @@ def render_transactional_email(
         html_parts.append("</table></td></tr>")
     if action_label and action_url:
         html_parts.append(
-            "<tr><td style=\"padding:22px 30px 30px\"><a href=\""
+            "<tr><td style=\"padding:28px 42px 38px\"><a href=\""
             + escape(action_url, quote=True)
-            + "\" style=\"display:inline-block;padding:13px 19px;border-radius:9px;background:#102d2a;color:#d6f36a;text-decoration:none;font-size:14px;font-weight:700\">"
+            + "\" style=\"display:inline-block;padding:16px 24px;border-radius:10px;background:#344d72;color:#fff;text-decoration:none;font-size:16px;font-weight:700\">"
             + escape(action_label)
             + "</a></td></tr>"
         )
@@ -50,10 +50,10 @@ def render_transactional_email(
         footer += (
             " <a href=\""
             + escape(unsubscribe_url, quote=True)
-            + "\" style=\"color:#53645b\">Unsubscribe from email alerts</a>."
+            + "\" style=\"color:#526b91\">Unsubscribe from email alerts</a>."
         )
         text_parts.extend(["", f"Unsubscribe from email alerts: {unsubscribe_url}"])
-    html_parts.append("<tr><td style=\"padding:18px 30px;border-top:1px solid #edf0ed;color:#87938b;font-size:12px;line-height:1.6\">" + footer + "</td></tr></table></div></body></html>")
+    html_parts.append("<tr><td style=\"padding:24px 42px;border-top:1px solid #e6ebf3;color:#758198;font-size:14px;line-height:1.7\">" + footer + "</td></tr></table></div></body></html>")
     return "".join(html_parts), "\n".join(text_parts)
 
 
@@ -81,13 +81,13 @@ def render_digest(
     status_entries = [entry for entry in entries if entry.get("type") == "status"]
     change_entries = [entry for entry in entries if entry.get("type") == "change"]
     html_parts = [
-        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\"><div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:640px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\"><tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr><tr><td style=\"padding:28px 30px\">",
-        "<h1 style=\"margin:0 0 20px;font-size:26px;color:#172522\">Your Sitewatch updates</h1>",
+        "<!doctype html><html><body style=\"margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#172538;font-size:17px\"><div style=\"padding:48px 20px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:740px;margin:0 auto;background:#fff;border:1px solid #d8e1ef;border-radius:20px;overflow:hidden\"><tr><td style=\"padding:28px 42px;background:#0e1117;color:#b9d0f5;font-size:22px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr><tr><td style=\"padding:38px 42px\">",
+        "<h1 style=\"margin:0 0 24px;font-size:34px;line-height:1.2;color:#172538\">Your Sitewatch updates</h1>",
     ]
     text_parts = ["Sitewatch digest"]
 
     if status_entries:
-        html_parts.append('<h2 style="color:#172522">Monitor status alerts</h2><ul style="color:#172522;line-height:1.7">')
+        html_parts.append('<h2 style="color:#172538;font-size:24px">Monitor status alerts</h2><ul style="color:#172538;font-size:16px;line-height:1.8">')
         text_parts.extend(["", "Monitor status alerts"])
         for entry in status_entries:
             status = str(entry.get("new_status", "unknown"))
@@ -96,7 +96,7 @@ def render_digest(
             html_parts.append(
                 "<li><strong>Monitor "
                 f"{escape(status)}:</strong> "
-                f'<a style="color:#53645b" href="{escape(monitor_url, quote=True)}">'
+                f'<a style="color:#526b91" href="{escape(monitor_url, quote=True)}">'
                 f"{escape(monitor_url)}</a>"
                 f"<br>{escape(reason)}</li>"
             )
@@ -117,14 +117,14 @@ def render_digest(
 
         html_parts.extend(
             [
-                '<hr style="border:0;border-top:1px solid #e1e8e2;margin:24px 0">',
-                f"<h2 style=\"color:#172522\">Changes: <a style=\"color:#53645b\" href=\"{escape(monitor_url, quote=True)}\">"
+                '<hr style="border:0;border-top:1px solid #d8e1ef;margin:32px 0">',
+                f"<h2 style=\"color:#172538;font-size:24px\">Changes: <a style=\"color:#526b91\" href=\"{escape(monitor_url, quote=True)}\">"
                 f"{escape(monitor_url)}</a></h2>",
             ]
         )
         text_parts.extend(["", f"Changes: {monitor_url}"])
         if typed_changes:
-            html_parts.append('<h3 style="color:#172522">Typed changes</h3><ul style="color:#172522;line-height:1.7">')
+            html_parts.append('<h3 style="color:#172538;font-size:19px">Typed changes</h3><ul style="color:#172538;font-size:16px;line-height:1.8">')
             text_parts.append("Typed changes")
             for change in typed_changes:
                 if not isinstance(change, dict):
@@ -149,7 +149,7 @@ def render_digest(
             text_parts.append("No typed changes detected.")
 
         html_parts.append(
-            '<details style="color:#172522"><summary style="color:#53645b;cursor:pointer">'
+            '<details style="color:#172538;font-size:15px"><summary style="color:#526b91;cursor:pointer">'
             f"{len(minor_changes)} minor changes</summary><ul>"
         )
         text_parts.append(f"{len(minor_changes)} minor changes")
@@ -162,16 +162,16 @@ def render_digest(
         html_parts.append("</ul></details>")
 
         html_parts.append(
-            f'<p><a style="color:#53645b" href="{escape(diff_url, quote=True)}">View full diff</a></p>'
+            f'<p style="font-size:16px"><a style="color:#526b91" href="{escape(diff_url, quote=True)}">View full diff</a></p>'
         )
         text_parts.append(f"Full diff: {diff_url}")
 
     if unsubscribe_url:
         html_parts.append(
-            "<p style=\"margin-top:28px;padding-top:16px;border-top:1px solid #edf0ed;color:#87938b;font-size:12px\">"
-            "Manage your email alerts: <a style=\"color:#53645b\" href=\""
+            "<p style=\"margin-top:34px;padding-top:20px;border-top:1px solid #e6ebf3;color:#758198;font-size:14px;line-height:1.7\">"
+            "Manage your email alerts: <a style=\"color:#526b91\" href=\""
             + escape(unsubscribe_url, quote=True)
-            + "\" style=\"color:#53645b\">unsubscribe</a>.</p>"
+            + "\" style=\"color:#526b91\">unsubscribe</a>.</p>"
         )
         text_parts.extend(["", f"Unsubscribe from email alerts: {unsubscribe_url}"])
     html_parts.extend(["</td></tr></table></div></body></html>"])
