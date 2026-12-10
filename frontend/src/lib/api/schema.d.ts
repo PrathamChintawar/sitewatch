@@ -320,6 +320,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_users_me_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile */
+        patch: operations["update_profile_users_me_profile_patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -564,6 +582,10 @@ export interface components {
             digest_cadence: "hourly" | "daily";
             /** Email Notifications Enabled */
             email_notifications_enabled: boolean;
+            /** Change Alerts Enabled */
+            change_alerts_enabled: boolean;
+            /** Status Alerts Enabled */
+            status_alerts_enabled: boolean;
         };
         /** NotificationPreferencesUpdate */
         NotificationPreferencesUpdate: {
@@ -574,6 +596,16 @@ export interface components {
             digest_cadence: "hourly" | "daily";
             /** Email Notifications Enabled */
             email_notifications_enabled: boolean;
+            /**
+             * Change Alerts Enabled
+             * @default true
+             */
+            change_alerts_enabled: boolean;
+            /**
+             * Status Alerts Enabled
+             * @default true
+             */
+            status_alerts_enabled: boolean;
         };
         /** PageResponse[ChangeEventResponse] */
         PageResponse_ChangeEventResponse_: {
@@ -634,6 +666,15 @@ export interface components {
         PasswordCredentials: {
             /** Email */
             email: string;
+            /** Password */
+            password: string;
+        };
+        /** PasswordSignup */
+        PasswordSignup: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
             /** Password */
             password: string;
         };
@@ -711,6 +752,23 @@ export interface components {
             /** Currency */
             currency?: string | null;
         };
+        /** UserProfileResponse */
+        UserProfileResponse: {
+            /** Name */
+            name: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** UserProfileUpdate */
+        UserProfileUpdate: {
+            /** Name */
+            name: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -775,7 +833,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PasswordCredentials"];
+                "application/json": components["schemas"]["PasswordSignup"];
             };
         };
         responses: {
@@ -1621,6 +1679,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_profile_users_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+        };
+    };
+    update_profile_users_me_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

@@ -11,15 +11,17 @@ export async function savePreferencesAction(_previous: SettingsActionState, form
   void _previous;
   const cadence = formData.get("digest_cadence");
   if (cadence !== "hourly" && cadence !== "daily") return { error: "Choose a valid email schedule." };
-  const emailNotificationsEnabled = formData.get("email_notifications_enabled") === "on";
+  const emailNotificationsEnabled = true;
+  const changeAlertsEnabled = formData.get("change_alerts_enabled") === "on";
+  const statusAlertsEnabled = formData.get("status_alerts_enabled") === "on";
   const token = await getSitewatchAccessToken();
   if (!token) return { error: "Your session expired. Sign in again and retry." };
   try {
-    await updateNotificationPreferences(token, cadence, emailNotificationsEnabled);
+    await updateNotificationPreferences(token, cadence, emailNotificationsEnabled, changeAlertsEnabled, statusAlertsEnabled);
   } catch (error) {
     return { error: error instanceof SitewatchApiError ? error.message : "Could not save your settings." };
   }
-  revalidatePath("/settings");
+  revalidatePath("/profile");
   return { success: "Settings saved." };
 }
 

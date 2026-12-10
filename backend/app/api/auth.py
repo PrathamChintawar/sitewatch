@@ -9,7 +9,7 @@ from uuid import uuid4
 import httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,22 @@ class PasswordCredentials(BaseModel):
 
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordSignup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+    name: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        name = value.strip()
+        if not name:
+            raise ValueError("Enter your name")
+        return name
 
 
 class TokenResponse(BaseModel):
@@ -84,6 +100,8 @@ def exchange_google_token(
 
     subject = claims["sub"]
     email = claims["email"].strip().casefold()
+    name = claims.get("name") if isinstance(claims.get("name"), str) else None
+    name = name.strip()[:100] if name else None
     if not email:
         raise _invalid_google_token()
 
@@ -92,11 +110,16 @@ def exchange_google_token(
     if user is None:
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
-            user = User(id=uuid4(), email=email, google_subject=subject)
+            user = User(id=uuid4(), email=email, name=name, google_subject=subject)
             db.add(user)
             created = True
         else:
             user.google_subject = subject
+        db.commit()
+        db.refresh(user)
+
+    if name and not user.name:
+        user.name = name
         db.commit()
         db.refresh(user)
 
@@ -107,7 +130,7 @@ def exchange_google_token(
 
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def signup_with_password(
-    payload: PasswordCredentials,
+    payload: PasswordSignup,
     db: Annotated[Session, Depends(get_db)],
 ) -> TokenResponse:
     email = payload.email.strip().casefold()
@@ -115,7 +138,11 @@ def signup_with_password(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Enter a valid email address")
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
-    user = User(email=email, password_hash=_hash_password(payload.password))
+    user = User(
+        email=email,
+        name=payload.name,
+        password_hash=_hash_password(payload.password),
+    )
     db.add(user)
     db.commit()
     db.refresh(user)

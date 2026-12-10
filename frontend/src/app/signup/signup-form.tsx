@@ -9,6 +9,7 @@ const inputClass = "mt-2 h-12 w-full rounded-xl border border-[var(--line)] bg-[
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUpWithPassword, null);
   return <form action={action} className="space-y-5">
+    <label className="block text-sm font-medium text-[var(--ink)]">Full name<input className={inputClass} name="name" type="text" autoComplete="name" maxLength={100} required placeholder="Your name" /></label>
     <label className="block text-sm font-medium text-[var(--ink)]">Email<input className={inputClass} name="email" type="email" autoComplete="email" required placeholder="you@example.com" /></label>
     <label className="block text-sm font-medium text-[var(--ink)]">Password<input className={inputClass} name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required placeholder="At least 8 characters" /></label>
     <label className="block text-sm font-medium text-[var(--ink)]">Confirm password<input className={inputClass} name="confirmation" type="password" autoComplete="new-password" minLength={8} maxLength={128} required placeholder="Type it again" /></label>

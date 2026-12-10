@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Generic, Literal, TypeVar
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.engine.triggers import Trigger
 
@@ -220,13 +220,39 @@ class NotRelevantResponse(BaseModel):
     rule: RuleResponse
 
 
+class UserProfileResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    email: str
+    created_at: datetime
+
+
+class UserProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        name = value.strip()
+        if not name:
+            raise ValueError("Enter your name")
+        return name
+
+
 class NotificationPreferencesUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     digest_cadence: Literal["hourly", "daily"]
     email_notifications_enabled: bool
+    change_alerts_enabled: bool = True
+    status_alerts_enabled: bool = True
 
 
 class NotificationPreferencesResponse(BaseModel):
     digest_cadence: Literal["hourly", "daily"]
     email_notifications_enabled: bool
+    change_alerts_enabled: bool
+    status_alerts_enabled: bool

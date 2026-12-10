@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 const items = [
   { href: "/dashboard", label: "Watchlist", icon: LayoutDashboard },
   { href: "/monitors/new", label: "Add monitor", icon: Plus },
-  { href: "/settings", label: "Profile settings", icon: Settings },
+  { href: "/profile", label: "Profile", icon: Settings },
 ];
 
 export function WorkspaceSidebar({ email, signOutAction, children }: { email: string; signOutAction: () => Promise<void>; children: React.ReactNode }) {

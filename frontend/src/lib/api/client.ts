@@ -20,6 +20,7 @@ type MaskPage = components["schemas"]["PageResponse_MaskResponse_"];
 type ScreenshotMetadata = components["schemas"]["ScreenshotMetadataResponse"];
 type JobResponse = components["schemas"]["JobResponse"];
 type NotificationPreferences = components["schemas"]["NotificationPreferencesResponse"];
+type UserProfile = components["schemas"]["UserProfileResponse"];
 
 export class SitewatchApiError extends Error {
   constructor(
@@ -111,8 +112,16 @@ export function getNotificationPreferences(token: string): Promise<NotificationP
   return request<NotificationPreferences>("/users/me/notification-preferences", token);
 }
 
-export function updateNotificationPreferences(token: string, digestCadence: "hourly" | "daily", emailNotificationsEnabled: boolean): Promise<NotificationPreferences> {
-  return request<NotificationPreferences>("/users/me/notification-preferences", token, { digest_cadence: digestCadence, email_notifications_enabled: emailNotificationsEnabled }, "PATCH");
+export function updateNotificationPreferences(token: string, digestCadence: "hourly" | "daily", emailNotificationsEnabled: boolean, changeAlertsEnabled: boolean, statusAlertsEnabled: boolean): Promise<NotificationPreferences> {
+  return request<NotificationPreferences>("/users/me/notification-preferences", token, { digest_cadence: digestCadence, email_notifications_enabled: emailNotificationsEnabled, change_alerts_enabled: changeAlertsEnabled, status_alerts_enabled: statusAlertsEnabled }, "PATCH");
+}
+
+export function getUserProfile(token: string): Promise<UserProfile> {
+  return request<UserProfile>("/users/me/profile", token);
+}
+
+export function updateUserProfile(token: string, name: string): Promise<UserProfile> {
+  return request<UserProfile>("/users/me/profile", token, { name }, "PATCH");
 }
 
 export async function deleteAccount(token: string): Promise<void> {
@@ -194,6 +203,7 @@ export type {
   MonitorCreate,
   JobResponse,
   NotificationPreferences,
+  UserProfile,
   MonitorUpdate,
   MonitorStatusUpdate,
   MonitorPage,

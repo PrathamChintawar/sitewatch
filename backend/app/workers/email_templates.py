@@ -19,7 +19,7 @@ def render_transactional_email(
     html_parts = [
         "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\">",
         "<div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\">",
-        "<tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700\"><span style=\"color:#d6f36a\">●</span>&nbsp; Sitewatch</td></tr>",
+        "<tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr>",
         "<tr><td style=\"padding:34px 30px 12px\"><h1 style=\"margin:0 0 14px;font-size:26px;line-height:1.25;color:#172522\">" + safe_title + "</h1><p style=\"margin:0;color:#53645b;font-size:15px;line-height:1.7\">" + safe_intro + "</p></td></tr>",
     ]
     text_parts = [title, "", intro]
@@ -81,13 +81,13 @@ def render_digest(
     status_entries = [entry for entry in entries if entry.get("type") == "status"]
     change_entries = [entry for entry in entries if entry.get("type") == "change"]
     html_parts = [
-        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\"><div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:640px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\"><tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700\"><span style=\"color:#d6f36a\">●</span>&nbsp; Sitewatch</td></tr><tr><td style=\"padding:28px 30px\">",
+        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\"><div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:640px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\"><tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700;letter-spacing:-.3px\">Sitewatch</td></tr><tr><td style=\"padding:28px 30px\">",
         "<h1 style=\"margin:0 0 20px;font-size:26px;color:#172522\">Your Sitewatch updates</h1>",
     ]
     text_parts = ["Sitewatch digest"]
 
     if status_entries:
-        html_parts.append("<h2>Monitor status alerts</h2><ul>")
+        html_parts.append('<h2 style="color:#172522">Monitor status alerts</h2><ul style="color:#172522;line-height:1.7">')
         text_parts.extend(["", "Monitor status alerts"])
         for entry in status_entries:
             status = str(entry.get("new_status", "unknown"))
@@ -96,7 +96,7 @@ def render_digest(
             html_parts.append(
                 "<li><strong>Monitor "
                 f"{escape(status)}:</strong> "
-                f'<a href="{escape(monitor_url, quote=True)}">'
+                f'<a style="color:#53645b" href="{escape(monitor_url, quote=True)}">'
                 f"{escape(monitor_url)}</a>"
                 f"<br>{escape(reason)}</li>"
             )
@@ -117,14 +117,14 @@ def render_digest(
 
         html_parts.extend(
             [
-                "<hr>",
-                f"<h2>Changes: <a href=\"{escape(monitor_url, quote=True)}\">"
+                '<hr style="border:0;border-top:1px solid #e1e8e2;margin:24px 0">',
+                f"<h2 style=\"color:#172522\">Changes: <a style=\"color:#53645b\" href=\"{escape(monitor_url, quote=True)}\">"
                 f"{escape(monitor_url)}</a></h2>",
             ]
         )
         text_parts.extend(["", f"Changes: {monitor_url}"])
         if typed_changes:
-            html_parts.append("<h3>Typed changes</h3><ul>")
+            html_parts.append('<h3 style="color:#172522">Typed changes</h3><ul style="color:#172522;line-height:1.7">')
             text_parts.append("Typed changes")
             for change in typed_changes:
                 if not isinstance(change, dict):
@@ -149,7 +149,7 @@ def render_digest(
             text_parts.append("No typed changes detected.")
 
         html_parts.append(
-            "<details><summary>"
+            '<details style="color:#172522"><summary style="color:#53645b;cursor:pointer">'
             f"{len(minor_changes)} minor changes</summary><ul>"
         )
         text_parts.append(f"{len(minor_changes)} minor changes")
@@ -162,14 +162,14 @@ def render_digest(
         html_parts.append("</ul></details>")
 
         html_parts.append(
-            f'<p><a href="{escape(diff_url, quote=True)}">View full diff</a></p>'
+            f'<p><a style="color:#53645b" href="{escape(diff_url, quote=True)}">View full diff</a></p>'
         )
         text_parts.append(f"Full diff: {diff_url}")
 
     if unsubscribe_url:
         html_parts.append(
             "<p style=\"margin-top:28px;padding-top:16px;border-top:1px solid #edf0ed;color:#87938b;font-size:12px\">"
-            "Manage your email alerts: <a href=\""
+            "Manage your email alerts: <a style=\"color:#53645b\" href=\""
             + escape(unsubscribe_url, quote=True)
             + "\" style=\"color:#53645b\">unsubscribe</a>.</p>"
         )

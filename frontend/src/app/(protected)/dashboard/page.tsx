@@ -56,7 +56,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
 
   return (
     <Card className="border-[#e5eae5] bg-white shadow-[0_12px_38px_-30px_rgba(20,42,35,0.22)] transition hover:border-[#d4dfd5] hover:shadow-[0_18px_42px_-30px_rgba(20,42,35,0.24)]">
-      <CardContent className="p-4 sm:p-5">
+      <CardContent className="monitor-card p-4 sm:p-5">
         <div className="flex items-start gap-3.5">
           <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#f0f4ef] text-[#587363]"><Globe2 className="size-4.5" /></span>
           <div className="min-w-0 flex-1">
@@ -65,7 +65,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
           </div>
           <MonitorActions monitorId={monitor.id} hostname={hostname} status={monitor.status} />
         </div>
-        <div className="ml-[54px] mt-4 flex flex-col gap-3 border-t border-[#eff1ef] pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="monitor-card-details ml-[54px] mt-4 flex flex-col gap-3 border-t border-[#eff1ef] pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#758078]">
             <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5 text-[#98a29b]" />{frequencyLabel(monitor.frequency_seconds)}</span>
             {monitor.use_js && <span className="inline-flex items-center gap-1.5"><Code2 className="size-3.5 text-[#98a29b]" />JavaScript</span>}

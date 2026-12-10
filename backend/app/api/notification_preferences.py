@@ -33,6 +33,8 @@ def get_notification_preferences(
     return NotificationPreferencesResponse(
         digest_cadence=current_user.email_digest_cadence,
         email_notifications_enabled=current_user.email_notifications_enabled,
+        change_alerts_enabled=current_user.change_alerts_enabled,
+        status_alerts_enabled=current_user.status_alerts_enabled,
     )
 
 
@@ -47,27 +49,36 @@ def update_notification_preferences(
 ) -> NotificationPreferencesResponse:
     current_user.email_digest_cadence = preferences.digest_cadence
     current_user.email_notifications_enabled = preferences.email_notifications_enabled
-    if not preferences.email_notifications_enabled:
-        db.execute(
-            update(Notification)
-            .where(
-                Notification.channel == "email",
-                Notification.status.in_(["pending", "sending"]),
-                Notification.monitor_id.in_(
-                    select(Monitor.id).where(Monitor.user_id == current_user.id)
-                ),
-            )
-            .values(
-                status="failed",
-                locked_at=None,
-                error="Email notifications unsubscribed",
-            )
+    current_user.change_alerts_enabled = preferences.change_alerts_enabled
+    current_user.status_alerts_enabled = preferences.status_alerts_enabled
+    pending_notifications = db.scalars(
+        select(Notification)
+        .where(
+            Notification.channel == "email",
+            Notification.status.in_(["pending", "sending"]),
+            Notification.monitor_id.in_(
+                select(Monitor.id).where(Monitor.user_id == current_user.id)
+            ),
         )
+    ).all()
+    for notification in pending_notifications:
+        notification_type = notification.payload.get("type")
+        disabled = not preferences.email_notifications_enabled or (
+            notification_type == "change_event" and not preferences.change_alerts_enabled
+        ) or (
+            notification_type == "monitor_status_changed" and not preferences.status_alerts_enabled
+        )
+        if disabled:
+            notification.status = "failed"
+            notification.locked_at = None
+            notification.error = "Email alert category disabled"
     db.commit()
     db.refresh(current_user)
     return NotificationPreferencesResponse(
         digest_cadence=current_user.email_digest_cadence,
         email_notifications_enabled=current_user.email_notifications_enabled,
+        change_alerts_enabled=current_user.change_alerts_enabled,
+        status_alerts_enabled=current_user.status_alerts_enabled,
     )
 
 

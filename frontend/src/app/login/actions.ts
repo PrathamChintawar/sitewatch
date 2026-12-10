@@ -40,9 +40,12 @@ export async function signUpWithPassword(
   formData: FormData,
 ): Promise<{ error: string } | null> {
   void _previousState;
+  const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const confirmation = String(formData.get("confirmation") ?? "");
+  if (!name) return { error: "Enter your name." };
+  if (name.length > 100) return { error: "Name must be 100 characters or fewer." };
   if (!email || !password) return { error: "Enter your email and password." };
   if (password.length < 8) return { error: "Use a password with at least 8 characters." };
   if (password.length > 128) return { error: "Password must be 128 characters or fewer." };
@@ -55,7 +58,7 @@ export async function signUpWithPassword(
     response = await fetch(new URL("/auth/signup", apiUrl), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ name, email, password }),
       cache: "no-store",
     });
   } catch {

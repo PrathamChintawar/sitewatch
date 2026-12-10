@@ -15,9 +15,15 @@ export function ThemeToggle() {
   );
   useEffect(() => {
     const saved = localStorage.getItem("sitewatch-theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const useDark = saved ? saved === "dark" : prefersDark;
-    document.documentElement.classList.toggle("dark", useDark);
+    const theme = saved === "dark" || saved === "light" || saved === "system" ? saved : "system";
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      const current = localStorage.getItem("sitewatch-theme") ?? theme;
+      document.documentElement.classList.toggle("dark", current === "dark" || (current === "system" && media.matches));
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
   }, []);
 
   function toggle() {

@@ -344,6 +344,19 @@ def _claim_user_notifications(
 
             pending_ids: list[UUID] = []
             for notification in notifications:
+                notification_type = notification.payload.get("type")
+                category_enabled = (
+                    user.change_alerts_enabled
+                    if notification_type == "change_event"
+                    else user.status_alerts_enabled
+                    if notification_type == "monitor_status_changed"
+                    else False
+                )
+                if not category_enabled:
+                    notification.status = "failed"
+                    notification.locked_at = None
+                    notification.error = "Email alert category disabled"
+                    continue
                 if notification.attempts >= max_attempts:
                     notification.status = "failed"
                     notification.locked_at = None
