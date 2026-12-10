@@ -3,6 +3,7 @@ import "server-only";
 import type { components } from "@/lib/api/schema";
 
 type MonitorCreate = components["schemas"]["MonitorCreate"];
+type MonitorUpdate = components["schemas"]["MonitorUpdate"];
 type MonitorResponse = components["schemas"]["MonitorResponse"];
 type MonitorPage = components["schemas"]["PageResponse_MonitorResponse_"];
 type ChangeEventResponse = components["schemas"]["ChangeEventResponse"];
@@ -86,6 +87,10 @@ export function createMonitor(token: string, payload: MonitorCreate): Promise<Mo
   return request<MonitorResponse>("/monitors", token, payload);
 }
 
+export function updateMonitor(token: string, monitorId: string, payload: MonitorUpdate): Promise<MonitorResponse> {
+  return request<MonitorResponse>(`/monitors/${encodeURIComponent(monitorId)}`, token, payload, "PATCH");
+}
+
 export function createTriggerRule(
   token: string,
   monitorId: string,
@@ -159,6 +164,7 @@ export type {
   ChangeEventResponse,
   CheckPage,
   MonitorCreate,
+  MonitorUpdate,
   MonitorPage,
   MonitorResponse,
   MaskCreate,

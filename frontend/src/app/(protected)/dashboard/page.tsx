@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Layers3, Plus, ShieldAlert, PauseCircle } from "lucide-react";
+import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Layers3, Pencil, Plus, ShieldAlert, PauseCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { listMonitors, SitewatchApiError, type MonitorResponse } from "@/lib/api/client";
@@ -76,6 +76,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
           </span>
           <Link href={`/monitors/${monitor.id}/history`} aria-label={`View change history for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><History className="size-4" /></Link>
           <Link href={`/monitors/${monitor.id}/masks`} aria-label={`Edit masks for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><Layers3 className="size-4" /></Link>
+          <Link href={`/monitors/${monitor.id}/edit`} aria-label={`Edit monitor ${hostname}`} title="Edit monitor" className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><Pencil className="size-4" /></Link>
         </div>
       </CardContent>
     </Card>
@@ -119,7 +120,7 @@ function ListError({ message }: { message: string }) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string; page?: string }>;
+  searchParams: Promise<{ created?: string; updated?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const requestedPage = Number.parseInt(params.page ?? "1", 10);
@@ -143,7 +144,7 @@ export default async function DashboardPage({
   const monitors = data?.items ?? [];
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12">
+    <div id="monitors" className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="text-sm font-medium text-[#708078]">Your workspace</p>
@@ -157,6 +158,7 @@ export default async function DashboardPage({
       </div>
 
       {params.created === "1" && <p role="status" className="mt-6 rounded-xl border border-[#dce8d9] bg-[#f2f8ef] px-4 py-3 text-sm text-[#456449]">Your monitor was created successfully.</p>}
+      {params.updated === "1" && <p role="status" className="mt-6 rounded-xl border border-[#dce8d9] bg-[#f2f8ef] px-4 py-3 text-sm text-[#456449]">Monitor settings saved.</p>}
 
       {error ? <ListError message={error} /> : monitors.length === 0 ? (
         <EmptyState pageHasNoItems={total > 0} />
