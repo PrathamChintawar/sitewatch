@@ -31,6 +31,7 @@ from app.engine.scheduling import scheduled_next_check_at
 from app.engine.ssrf import validate_url
 from app.models import Check, Monitor, Snapshot, User
 from app.storage.disk import DiskStorage
+from app.workers.email_worker import send_sitewatch_notice
 
 router = APIRouter(prefix="/monitors", tags=["monitors"])
 
@@ -78,6 +79,21 @@ def create_monitor(
     )
     db.add(monitor)
     db.commit()
+    send_sitewatch_notice(
+        email=current_user.email,
+        subject="Monitor added to Sitewatch",
+        title="Your page is on the watchlist",
+        intro="Sitewatch has added this page and will check it on the schedule you selected.",
+        details=(
+            ("Page", monitor.url),
+            ("Frequency", _frequency_label(monitor.frequency_seconds)),
+            ("Page loading", "JavaScript enabled" if monitor.use_js else "Standard"),
+        ),
+        action_label="Open your watchlist",
+        action_path="/dashboard",
+        user_id=current_user.id,
+        email_notifications_enabled=current_user.email_notifications_enabled,
+    )
     return monitor
 
 
@@ -97,6 +113,7 @@ def delete_monitor(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> Response:
     monitor = _get_owned_monitor(db, current_user, monitor_id)
+    monitor_url = monitor.url
     screenshot_keys = db.scalars(
         select(Snapshot.screenshot_key)
         .join(Check, Snapshot.check_id == Check.id)
@@ -108,6 +125,17 @@ def delete_monitor(
     for key in screenshot_keys:
         if key:
             storage.delete(key)
+    send_sitewatch_notice(
+        email=current_user.email,
+        subject="Monitor removed from Sitewatch",
+        title="Monitor deleted",
+        intro="The page below has been removed from your watchlist. Sitewatch will no longer check it.",
+        details=(("Page", monitor_url),),
+        action_label="Open your watchlist",
+        action_path="/dashboard",
+        user_id=current_user.id,
+        email_notifications_enabled=current_user.email_notifications_enabled,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -246,6 +274,15 @@ def _validate_monitor_url(url: str) -> None:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"code": "invalid_url", "message": str(exc)},
         ) from exc
+
+
+def _frequency_label(seconds: int) -> str:
+    units = ((86400, "day"), (3600, "hour"), (60, "minute"))
+    for unit_seconds, unit_name in units:
+        if seconds % unit_seconds == 0:
+            count = seconds // unit_seconds
+            return f"Every {count} {unit_name}{'' if count == 1 else 's'}"
+    return f"Every {seconds} seconds"
 
 
 def _get_owned_monitor(db: Session, user: User, monitor_id: UUID) -> Monitor:

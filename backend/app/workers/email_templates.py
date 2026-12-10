@@ -5,6 +5,58 @@ from html import escape
 from typing import Any
 
 
+def render_transactional_email(
+    *,
+    title: str,
+    intro: str,
+    details: Sequence[tuple[str, str]] = (),
+    action_label: str | None = None,
+    action_url: str | None = None,
+    unsubscribe_url: str | None = None,
+) -> tuple[str, str]:
+    safe_title = escape(title)
+    safe_intro = escape(intro)
+    html_parts = [
+        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\">",
+        "<div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:600px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\">",
+        "<tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700\"><span style=\"color:#d6f36a\">●</span>&nbsp; Sitewatch</td></tr>",
+        "<tr><td style=\"padding:34px 30px 12px\"><h1 style=\"margin:0 0 14px;font-size:26px;line-height:1.25;color:#172522\">" + safe_title + "</h1><p style=\"margin:0;color:#53645b;font-size:15px;line-height:1.7\">" + safe_intro + "</p></td></tr>",
+    ]
+    text_parts = [title, "", intro]
+    if details:
+        html_parts.append("<tr><td style=\"padding:18px 30px 10px\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f6f8f6;border:1px solid #e7ece7;border-radius:10px\">")
+        text_parts.extend(["", "Details:"])
+        for label, value in details:
+            html_parts.append(
+                "<tr><td style=\"padding:11px 14px;border-bottom:1px solid #e7ece7;color:#697570;font-size:13px\">"
+                + escape(label)
+                + "</td><td style=\"padding:11px 14px;border-bottom:1px solid #e7ece7;text-align:right;color:#172522;font-size:13px;font-weight:600;word-break:break-word\">"
+                + escape(value)
+                + "</td></tr>"
+            )
+            text_parts.append(f"- {label}: {value}")
+        html_parts.append("</table></td></tr>")
+    if action_label and action_url:
+        html_parts.append(
+            "<tr><td style=\"padding:22px 30px 30px\"><a href=\""
+            + escape(action_url, quote=True)
+            + "\" style=\"display:inline-block;padding:13px 19px;border-radius:9px;background:#102d2a;color:#d6f36a;text-decoration:none;font-size:14px;font-weight:700\">"
+            + escape(action_label)
+            + "</a></td></tr>"
+        )
+        text_parts.extend(["", f"{action_label}: {action_url}"])
+    footer = "You’re receiving this because of activity on your Sitewatch account."
+    if unsubscribe_url:
+        footer += (
+            " <a href=\""
+            + escape(unsubscribe_url, quote=True)
+            + "\" style=\"color:#53645b\">Unsubscribe from email alerts</a>."
+        )
+        text_parts.extend(["", f"Unsubscribe from email alerts: {unsubscribe_url}"])
+    html_parts.append("<tr><td style=\"padding:18px 30px;border-top:1px solid #edf0ed;color:#87938b;font-size:12px;line-height:1.6\">" + footer + "</td></tr></table></div></body></html>")
+    return "".join(html_parts), "\n".join(text_parts)
+
+
 def _text(value: object | None) -> str:
     return "—" if value is None else str(value)
 
@@ -21,12 +73,16 @@ def _minor_change_text(change: dict[str, Any]) -> str:
     return f"Changed {kind}: {_text(before)} → {_text(after)}"
 
 
-def render_digest(entries: Sequence[dict[str, Any]]) -> tuple[str, str]:
+def render_digest(
+    entries: Sequence[dict[str, Any]],
+    *,
+    unsubscribe_url: str | None = None,
+) -> tuple[str, str]:
     status_entries = [entry for entry in entries if entry.get("type") == "status"]
     change_entries = [entry for entry in entries if entry.get("type") == "change"]
     html_parts = [
-        "<!doctype html><html><body>",
-        "<h1>Sitewatch digest</h1>",
+        "<!doctype html><html><body style=\"margin:0;background:#f3f6f3;font-family:Arial,Helvetica,sans-serif;color:#172522\"><div style=\"padding:32px 14px\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\" style=\"max-width:640px;margin:0 auto;background:#fff;border:1px solid #e1e8e2;border-radius:16px;overflow:hidden\"><tr><td style=\"padding:22px 30px;background:#102d2a;color:#fff;font-size:18px;font-weight:700\"><span style=\"color:#d6f36a\">●</span>&nbsp; Sitewatch</td></tr><tr><td style=\"padding:28px 30px\">",
+        "<h1 style=\"margin:0 0 20px;font-size:26px;color:#172522\">Your Sitewatch updates</h1>",
     ]
     text_parts = ["Sitewatch digest"]
 
@@ -110,5 +166,13 @@ def render_digest(entries: Sequence[dict[str, Any]]) -> tuple[str, str]:
         )
         text_parts.append(f"Full diff: {diff_url}")
 
-    html_parts.extend(["</body></html>"])
+    if unsubscribe_url:
+        html_parts.append(
+            "<p style=\"margin-top:28px;padding-top:16px;border-top:1px solid #edf0ed;color:#87938b;font-size:12px\">"
+            "Manage your email alerts: <a href=\""
+            + escape(unsubscribe_url, quote=True)
+            + "\" style=\"color:#53645b\">unsubscribe</a>.</p>"
+        )
+        text_parts.extend(["", f"Unsubscribe from email alerts: {unsubscribe_url}"])
+    html_parts.extend(["</td></tr></table></div></body></html>"])
     return "\n".join(html_parts), "\n".join(text_parts)

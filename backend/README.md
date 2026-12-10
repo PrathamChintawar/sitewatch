@@ -145,16 +145,20 @@ scripts\run_browser_worker.cmd
 ## Email digests
 
 Email delivery uses SMTP through Python's standard library. Set `SMTP_HOST`,
-`SMTP_PORT`, `SMTP_FROM_EMAIL`, and `APP_BASE_URL` in the backend environment.
+`SMTP_PORT`, `SMTP_FROM_EMAIL`, `APP_BASE_URL`, and `API_BASE_URL` in the backend environment.
 For port 587, use `SMTP_STARTTLS=true` and `SMTP_USE_SSL=false`; for port 465,
 use `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false`. Set `SMTP_USERNAME` and
 `SMTP_PASSWORD` together when the server requires authentication; authenticated
 SMTP connections require SSL or STARTTLS. Keep the password secret and never
-commit it. New-account welcome messages and digest notifications use the same
-SMTP configuration.
+commit it. Welcome, account, monitor, and digest messages use the same styled
+HTML email layout and include a plain-text fallback. Monitor and digest alerts
+include an unsubscribe link; it disables future alert emails and offers a
+confirmation page before changing preferences. Account lifecycle messages stay
+enabled so users receive confirmation of signup and account deletion.
 
-Users can choose hourly or daily digests through the authenticated
-`GET/PATCH /users/me/notification-preferences` endpoints; hourly is the default.
+Users can choose hourly or daily digests and enable or pause alert emails through
+the authenticated `GET/PATCH /users/me/notification-preferences` endpoints;
+hourly digests and alerts are enabled by default.
 Digests use fixed UTC windows. Change reports place typed changes first, include
 minor untyped blocks in a collapsed HTML section, and link to
 `APP_BASE_URL/changes/{event_id}`. Blocked/broken monitor alerts appear at the
@@ -162,7 +166,7 @@ top of the digest. The worker caps outbound attempts at five per user per UTC
 day; notifications beyond the cap remain queued for the next eligible digest.
 Transient SMTP failures use bounded exponential retries.
 
-Apply the email-delivery migration before starting the email worker, then run:
+Apply all database migrations before starting the email worker, then run:
 
 ```cmd
 scripts\run_email_worker.cmd

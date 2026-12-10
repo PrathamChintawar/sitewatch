@@ -1,9 +1,12 @@
-from typing import Annotated
-
+import html
 from pathlib import Path
+from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
-from sqlalchemy import select
+import jwt
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.responses import HTMLResponse
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -13,8 +16,9 @@ from app.api.schemas import (
 )
 from app.core.config import settings
 from app.core.database import get_db
-from app.models import Check, Monitor, Snapshot, User
+from app.models import Check, Monitor, Notification, Snapshot, User
 from app.storage.disk import DiskStorage
+from app.workers.email_worker import send_sitewatch_notice
 
 router = APIRouter(prefix="/users/me", tags=["notification-preferences"])
 
@@ -28,6 +32,7 @@ def get_notification_preferences(
 ) -> NotificationPreferencesResponse:
     return NotificationPreferencesResponse(
         digest_cadence=current_user.email_digest_cadence,
+        email_notifications_enabled=current_user.email_notifications_enabled,
     )
 
 
@@ -41,10 +46,98 @@ def update_notification_preferences(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> NotificationPreferencesResponse:
     current_user.email_digest_cadence = preferences.digest_cadence
+    current_user.email_notifications_enabled = preferences.email_notifications_enabled
+    if not preferences.email_notifications_enabled:
+        db.execute(
+            update(Notification)
+            .where(
+                Notification.channel == "email",
+                Notification.status.in_(["pending", "sending"]),
+                Notification.monitor_id.in_(
+                    select(Monitor.id).where(Monitor.user_id == current_user.id)
+                ),
+            )
+            .values(
+                status="failed",
+                locked_at=None,
+                error="Email notifications unsubscribed",
+            )
+        )
     db.commit()
     db.refresh(current_user)
     return NotificationPreferencesResponse(
         digest_cadence=current_user.email_digest_cadence,
+        email_notifications_enabled=current_user.email_notifications_enabled,
+    )
+
+
+@router.get("/unsubscribe", response_class=HTMLResponse, include_in_schema=False)
+def confirm_email_unsubscribe(
+    token: str = Query(min_length=1, max_length=4096),
+) -> HTMLResponse:
+    safe_token = html.escape(token, quote=True)
+    return HTMLResponse(
+        "<!doctype html><html><body style='margin:0;background:#f3f6f3;font-family:Arial,sans-serif;color:#172522'>"
+        "<main style='max-width:520px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #e1e8e2;border-radius:16px'>"
+        "<p style='color:#466552;font-weight:700'>SITEWATCH</p><h1 style='font-size:25px'>Unsubscribe from email alerts?</h1>"
+        "<p style='line-height:1.6;color:#53645b'>This will stop change digests, monitor status alerts, and monitor activity emails."
+        " You can turn them back on later in account settings.</p>"
+        f"<form method='post' action='/users/me/unsubscribe'><input type='hidden' name='token' value='{safe_token}'>"
+        "<button style='border:0;border-radius:8px;padding:12px 18px;background:#102d2a;color:#d6f36a;font-weight:700;cursor:pointer'>Unsubscribe</button></form>"
+        "</main></body></html>"
+    )
+
+
+@router.post("/unsubscribe", response_class=HTMLResponse, include_in_schema=False)
+async def unsubscribe_email_notifications(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+) -> HTMLResponse:
+    form = await request.form()
+    token = form.get("token")
+    secret = settings.auth_secret.get_secret_value() if settings.auth_secret else ""
+    message = "The unsubscribe link is invalid or has expired."
+    if isinstance(token, str) and secret:
+        try:
+            claims = jwt.decode(
+                token,
+                secret,
+                algorithms=["HS256"],
+                options={"verify_exp": False},
+            )
+            if claims.get("purpose") == "email_unsubscribe":
+                user_id = UUID(str(claims.get("sub", "")))
+                user = db.scalar(
+                    select(User).where(User.id == user_id).with_for_update()
+                )
+                if user is None:
+                    message = "This account has already been removed."
+                else:
+                    user.email_notifications_enabled = False
+                    db.execute(
+                        update(Notification)
+                        .where(
+                            Notification.channel == "email",
+                            Notification.status.in_(["pending", "sending"]),
+                            Notification.monitor_id.in_(
+                                select(Monitor.id).where(Monitor.user_id == user_id)
+                            ),
+                        )
+                        .values(
+                            status="failed",
+                            locked_at=None,
+                            error="Email notifications unsubscribed",
+                        )
+                    )
+                    db.commit()
+                    message = "You’re unsubscribed from Sitewatch email alerts. You can re-enable them in account settings."
+        except (jwt.InvalidTokenError, ValueError):
+            pass
+    return HTMLResponse(
+        "<!doctype html><html><body style='margin:0;background:#f3f6f3;font-family:Arial,sans-serif;color:#172522'>"
+        "<main style='max-width:520px;margin:12vh auto;padding:32px;background:#fff;border:1px solid #e1e8e2;border-radius:16px'>"
+        "<p style='color:#466552;font-weight:700'>SITEWATCH</p><h1 style='font-size:25px'>Email preferences updated</h1>"
+        f"<p style='line-height:1.6;color:#53645b'>{html.escape(message)}</p></main></body></html>"
     )
 
 
@@ -53,6 +146,7 @@ def delete_account(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> Response:
+    account_email = current_user.email
     screenshot_keys = db.scalars(
         select(Snapshot.screenshot_key)
         .join(Check, Snapshot.check_id == Check.id)
@@ -65,4 +159,10 @@ def delete_account(
     for key in screenshot_keys:
         if key:
             storage.delete(key)
+    send_sitewatch_notice(
+        email=account_email,
+        subject="Your Sitewatch account was deleted",
+        title="Account deleted",
+        intro="Your Sitewatch account and its monitors have been deleted. We’re sorry to see you go.",
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

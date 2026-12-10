@@ -224,7 +224,9 @@ class NotificationPreferencesUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     digest_cadence: Literal["hourly", "daily"]
+    email_notifications_enabled: bool
 
 
 class NotificationPreferencesResponse(BaseModel):
     digest_cadence: Literal["hourly", "daily"]
+    email_notifications_enabled: bool

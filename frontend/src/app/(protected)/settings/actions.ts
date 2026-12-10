@@ -11,10 +11,11 @@ export async function savePreferencesAction(_previous: SettingsActionState, form
   void _previous;
   const cadence = formData.get("digest_cadence");
   if (cadence !== "hourly" && cadence !== "daily") return { error: "Choose a valid email schedule." };
+  const emailNotificationsEnabled = formData.get("email_notifications_enabled") === "on";
   const token = await getSitewatchAccessToken();
   if (!token) return { error: "Your session expired. Sign in again and retry." };
   try {
-    await updateNotificationPreferences(token, cadence);
+    await updateNotificationPreferences(token, cadence, emailNotificationsEnabled);
   } catch (error) {
     return { error: error instanceof SitewatchApiError ? error.message : "Could not save your settings." };
   }

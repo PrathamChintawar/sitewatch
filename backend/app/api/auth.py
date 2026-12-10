@@ -101,7 +101,7 @@ def exchange_google_token(
         db.refresh(user)
 
     if created:
-        send_welcome_email(user.email)
+        send_welcome_email(user.email, user.id)
     return _token_response(user)
 
 
@@ -119,7 +119,7 @@ def signup_with_password(
     db.add(user)
     db.commit()
     db.refresh(user)
-    send_welcome_email(user.email)
+    send_welcome_email(user.email, user.id)
     return _token_response(user)
 
 

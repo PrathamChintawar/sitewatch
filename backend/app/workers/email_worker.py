@@ -10,9 +10,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import UUID
 
+import jwt
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -25,7 +26,7 @@ from app.models import (
     Notification,
     User,
 )
-from app.workers.email_templates import render_digest
+from app.workers.email_templates import render_digest, render_transactional_email
 
 _DAILY_SEND_CAP = 5
 _SENDING_LOCK_TIMEOUT = timedelta(minutes=5)
@@ -171,39 +172,88 @@ def send_smtp_email(
         ) from exc
 
 
-def send_welcome_email(email: str) -> bool:
+def send_welcome_email(email: str, user_id: UUID | None = None) -> bool:
+    base_url = (settings.app_base_url or "").rstrip("/")
+    html, text = render_transactional_email(
+        title="Welcome to Sitewatch",
+        intro="Your account is ready. Add a page to your watchlist and we’ll keep an eye on meaningful changes for you.",
+        details=(("Your workspace", "Private to your account"),),
+        action_label="Open your watchlist",
+        action_url=f"{base_url}/dashboard" if base_url else None,
+        unsubscribe_url=create_unsubscribe_url(user_id) if user_id else None,
+    )
+    return send_account_email(
+        email=email,
+        subject="Welcome to Sitewatch",
+        html=html,
+        text=text,
+    )
+
+
+def send_account_email(
+    *,
+    email: str,
+    subject: str,
+    html: str,
+    text: str,
+) -> bool:
     try:
         smtp = require_email_settings(settings, require_base_url=False)
     except RuntimeError as exc:
-        _logger.warning("Welcome email skipped: %s", str(exc))
+        _logger.warning("Email skipped: %s", str(exc))
         return False
-    base_url = smtp.app_base_url
-    welcome_link = f"{base_url}/dashboard" if base_url else None
-    call_to_action = (
-        f"<p><a href='{welcome_link}'>Open your watchlist</a></p>"
-        if welcome_link
-        else "<p>Log in to Sitewatch to start your watchlist.</p>"
-    )
-    html = (
-        "<!doctype html><html><body style='font-family:Arial,sans-serif;color:#20332a'>"
-        "<h1>Welcome to Sitewatch</h1>"
-        "<p>Your account is ready. Add a page to your watchlist and Sitewatch "
-        "will check it on your schedule.</p>"
-        f"{call_to_action}</body></html>"
-    )
-    text_link = f" Open your watchlist: {welcome_link}" if welcome_link else " Log in to Sitewatch to start your watchlist."
     try:
         send_smtp_email(
             smtp=smtp,
             to_email=email,
-            subject="Welcome to Sitewatch",
+            subject=subject,
             html=html,
-            text=f"Welcome to Sitewatch. Your account is ready.{text_link}",
+            text=text,
         )
     except EmailDeliveryError as exc:
-        _logger.warning("Could not send welcome email: %s", type(exc).__name__)
+        _logger.warning("Could not send account email: %s", type(exc).__name__)
         return False
     return True
+
+
+def send_sitewatch_notice(
+    *,
+    email: str,
+    subject: str,
+    title: str,
+    intro: str,
+    details: tuple[tuple[str, str], ...] = (),
+    action_label: str | None = None,
+    action_path: str | None = None,
+    user_id: UUID | None = None,
+    email_notifications_enabled: bool = True,
+) -> bool:
+    if not email_notifications_enabled:
+        return False
+    base_url = (settings.app_base_url or "").rstrip("/")
+    action_url = f"{base_url}{action_path}" if base_url and action_path else None
+    unsubscribe_url = create_unsubscribe_url(user_id) if user_id else None
+    html, text = render_transactional_email(
+        title=title,
+        intro=intro,
+        details=details,
+        action_label=action_label,
+        action_url=action_url,
+        unsubscribe_url=unsubscribe_url,
+    )
+    return send_account_email(email=email, subject=subject, html=html, text=text)
+
+
+def create_unsubscribe_url(user_id: UUID) -> str | None:
+    secret = settings.auth_secret.get_secret_value() if settings.auth_secret else ""
+    if not secret.strip():
+        return None
+    token = jwt.encode(
+        {"sub": str(user_id), "purpose": "email_unsubscribe"},
+        secret,
+        algorithm="HS256",
+    )
+    return f"{settings.api_base_url.rstrip('/')}/users/me/unsubscribe?token={quote(token, safe='')}"
 
 
 def _candidate_user_ids(
@@ -220,6 +270,7 @@ def _candidate_user_ids(
         .join(Notification, Notification.monitor_id == Monitor.id)
         .where(
             Notification.channel == "email",
+            User.email_notifications_enabled.is_(True),
             or_(
                 Notification.status == "pending",
                 and_(
@@ -262,6 +313,8 @@ def _claim_user_notifications(
                 .with_for_update()
             )
             if user is None:
+                return []
+            if not user.email_notifications_enabled:
                 return []
 
             cutoff = _window_start(now, user.email_digest_cadence)
@@ -467,7 +520,10 @@ def process_due_digests(
                     notification_ids,
                     app_base_url=base_url,
                 )
-            html, text = render_digest(entries)
+            html, text = render_digest(
+                entries,
+                unsubscribe_url=create_unsubscribe_url(user_id),
+            )
             send_smtp_email(
                 smtp=smtp,
                 to_email=to_email,

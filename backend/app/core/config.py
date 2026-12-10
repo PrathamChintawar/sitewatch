@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     smtp_use_ssl: bool = False
     smtp_starttls: bool = True
     app_base_url: str | None = None
+    api_base_url: str = "http://localhost:8000"
     auth_secret: SecretStr | None = None
     auth_issuer: str | None = None
     auth_audience: str | None = None

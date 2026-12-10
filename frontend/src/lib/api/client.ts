@@ -111,8 +111,8 @@ export function getNotificationPreferences(token: string): Promise<NotificationP
   return request<NotificationPreferences>("/users/me/notification-preferences", token);
 }
 
-export function updateNotificationPreferences(token: string, digestCadence: "hourly" | "daily"): Promise<NotificationPreferences> {
-  return request<NotificationPreferences>("/users/me/notification-preferences", token, { digest_cadence: digestCadence }, "PATCH");
+export function updateNotificationPreferences(token: string, digestCadence: "hourly" | "daily", emailNotificationsEnabled: boolean): Promise<NotificationPreferences> {
+  return request<NotificationPreferences>("/users/me/notification-preferences", token, { digest_cadence: digestCadence, email_notifications_enabled: emailNotificationsEnabled }, "PATCH");
 }
 
 export async function deleteAccount(token: string): Promise<void> {

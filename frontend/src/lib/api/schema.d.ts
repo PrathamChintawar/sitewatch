@@ -562,6 +562,8 @@ export interface components {
              * @enum {string}
              */
             digest_cadence: "hourly" | "daily";
+            /** Email Notifications Enabled */
+            email_notifications_enabled: boolean;
         };
         /** NotificationPreferencesUpdate */
         NotificationPreferencesUpdate: {
@@ -570,6 +572,8 @@ export interface components {
              * @enum {string}
              */
             digest_cadence: "hourly" | "daily";
+            /** Email Notifications Enabled */
+            email_notifications_enabled: boolean;
         };
         /** PageResponse[ChangeEventResponse] */
         PageResponse_ChangeEventResponse_: {
