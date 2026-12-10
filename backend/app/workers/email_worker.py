@@ -3,13 +3,16 @@ from __future__ import annotations
 import argparse
 import logging
 import re
+import smtplib
+import ssl
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
-import httpx
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -34,6 +37,18 @@ class EmailDeliveryError(RuntimeError):
     def __init__(self, message: str, *, retryable: bool) -> None:
         super().__init__(message)
         self.retryable = retryable
+
+
+@dataclass(frozen=True)
+class SMTPSettings:
+    host: str
+    port: int
+    username: str | None
+    password: str | None = field(repr=False)
+    from_email: str
+    use_ssl: bool
+    starttls: bool
+    app_base_url: str | None
 
 
 def retry_delay_seconds(attempt: int, *, base: float, maximum: float) -> float:
@@ -71,61 +86,124 @@ def _validate_public_base_url(value: str) -> str:
     return base_url
 
 
-def require_email_settings(config: Settings) -> tuple[str, str, str]:
-    api_key = (
-        config.resend_api_key.get_secret_value()
-        if config.resend_api_key is not None
-        else ""
-    )
-    from_email = config.resend_from_email or ""
-    base_url = config.app_base_url or ""
-    if not api_key.strip():
-        raise RuntimeError("RESEND_API_KEY is required by the email worker")
-    if not from_email.strip() or _EMAIL_ADDRESS_LINEBREAK.search(from_email):
-        raise RuntimeError("RESEND_FROM_EMAIL is required by the email worker")
-    if not base_url.strip():
-        raise RuntimeError("APP_BASE_URL is required by the email worker")
-    return api_key, from_email.strip(), _validate_public_base_url(base_url)
-
-
-def send_resend_email(
-    client: httpx.Client,
+def require_email_settings(
+    config: Settings,
     *,
-    api_key: str,
-    from_email: str,
+    require_base_url: bool = True,
+) -> SMTPSettings:
+    host = (config.smtp_host or "").strip()
+    username = (config.smtp_username or "").strip() or None
+    password = config.smtp_password.get_secret_value() if config.smtp_password else None
+    from_email = (config.smtp_from_email or "").strip()
+    base_url = (config.app_base_url or "").strip()
+    if not host or _EMAIL_ADDRESS_LINEBREAK.search(host):
+        raise RuntimeError("SMTP_HOST is required by the email sender")
+    if not from_email or _EMAIL_ADDRESS_LINEBREAK.search(from_email):
+        raise RuntimeError("SMTP_FROM_EMAIL is required by the email sender")
+    if username and _EMAIL_ADDRESS_LINEBREAK.search(username):
+        raise RuntimeError("SMTP_USERNAME may not contain line breaks")
+    if bool(username) != bool(password):
+        raise RuntimeError("Set both SMTP_USERNAME and SMTP_PASSWORD, or neither")
+    if username and not (config.smtp_use_ssl or config.smtp_starttls):
+        raise RuntimeError("SMTP authentication requires SSL or STARTTLS")
+    if config.smtp_use_ssl and config.smtp_starttls:
+        raise RuntimeError("Use SMTP_USE_SSL or SMTP_STARTTLS, not both")
+    if require_base_url and not base_url:
+        raise RuntimeError("APP_BASE_URL is required by the email worker")
+    validated_base_url = _validate_public_base_url(base_url) if base_url else None
+    return SMTPSettings(
+        host=host,
+        port=config.smtp_port,
+        username=username,
+        password=password,
+        from_email=from_email,
+        use_ssl=config.smtp_use_ssl,
+        starttls=config.smtp_starttls,
+        app_base_url=validated_base_url,
+    )
+
+
+def send_smtp_email(
+    *,
+    smtp: SMTPSettings,
     to_email: str,
     subject: str,
     html: str,
     text: str,
 ) -> None:
+    message = EmailMessage()
+    message["From"] = smtp.from_email
+    message["To"] = to_email
+    message["Subject"] = subject
+    message.set_content(text)
+    message.add_alternative(html, subtype="html")
     try:
-        response = client.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={
-                "from": from_email,
-                "to": [to_email],
-                "subject": subject,
-                "html": html,
-                "text": text,
-            },
-        )
-    except httpx.TransportError as exc:
+        smtp_class = smtplib.SMTP_SSL if smtp.use_ssl else smtplib.SMTP
+        kwargs: dict[str, Any] = {"timeout": 10}
+        if smtp.use_ssl:
+            kwargs["context"] = ssl.create_default_context()
+        with smtp_class(smtp.host, smtp.port, **kwargs) as server:
+            server.ehlo()
+            if smtp.starttls:
+                server.starttls(context=ssl.create_default_context())
+                server.ehlo()
+            if smtp.username and smtp.password:
+                server.login(smtp.username, smtp.password)
+            refused = server.send_message(message)
+            if refused:
+                codes = [int(result[0]) for result in refused.values()]
+                retryable = any(400 <= code < 500 for code in codes)
+                raise EmailDeliveryError(
+                    f"SMTP refused recipient with code {codes[0]}",
+                    retryable=retryable,
+                )
+    except EmailDeliveryError:
+        raise
+    except smtplib.SMTPResponseException as exc:
         raise EmailDeliveryError(
-            f"Resend transport error: {type(exc).__name__}",
+            f"SMTP returned code {exc.smtp_code}",
+            retryable=400 <= exc.smtp_code < 500,
+        ) from exc
+    except (smtplib.SMTPException, OSError, TimeoutError) as exc:
+        raise EmailDeliveryError(
+            f"SMTP delivery failed: {type(exc).__name__}",
             retryable=True,
         ) from exc
 
-    if 200 <= response.status_code < 300:
-        return
-    retryable = (
-        response.status_code in {408, 429}
-        or response.status_code >= 500
+
+def send_welcome_email(email: str) -> bool:
+    try:
+        smtp = require_email_settings(settings, require_base_url=False)
+    except RuntimeError as exc:
+        _logger.warning("Welcome email skipped: %s", str(exc))
+        return False
+    base_url = smtp.app_base_url
+    welcome_link = f"{base_url}/dashboard" if base_url else None
+    call_to_action = (
+        f"<p><a href='{welcome_link}'>Open your watchlist</a></p>"
+        if welcome_link
+        else "<p>Log in to Sitewatch to start your watchlist.</p>"
     )
-    raise EmailDeliveryError(
-        f"Resend returned HTTP {response.status_code}",
-        retryable=retryable,
+    html = (
+        "<!doctype html><html><body style='font-family:Arial,sans-serif;color:#20332a'>"
+        "<h1>Welcome to Sitewatch</h1>"
+        "<p>Your account is ready. Add a page to your watchlist and Sitewatch "
+        "will check it on your schedule.</p>"
+        f"{call_to_action}</body></html>"
     )
+    text_link = f" Open your watchlist: {welcome_link}" if welcome_link else " Log in to Sitewatch to start your watchlist."
+    try:
+        send_smtp_email(
+            smtp=smtp,
+            to_email=email,
+            subject="Welcome to Sitewatch",
+            html=html,
+            text=f"Welcome to Sitewatch. Your account is ready.{text_link}",
+        )
+    except EmailDeliveryError as exc:
+        _logger.warning("Could not send welcome email: %s", type(exc).__name__)
+        return False
+    return True
 
 
 def _candidate_user_ids(
@@ -359,18 +437,17 @@ def _finish_notifications(
 
 def process_due_digests(
     session_factory: sessionmaker[Session],
-    client: httpx.Client,
     *,
-    api_key: str,
-    from_email: str,
-    app_base_url: str,
+    smtp: SMTPSettings,
     now: datetime | None = None,
     max_attempts: int = 5,
     retry_base: float = 5,
     retry_max: float = 300,
 ) -> int:
     current_time = _utc_datetime(now or datetime.now(timezone.utc))
-    base_url = _validate_public_base_url(app_base_url)
+    if not smtp.app_base_url:
+        raise ValueError("APP_BASE_URL is required to generate digest links")
+    base_url = smtp.app_base_url
     attempted = 0
     for user_id in _candidate_user_ids(session_factory, current_time):
         notification_ids = _claim_user_notifications(
@@ -391,10 +468,8 @@ def process_due_digests(
                     app_base_url=base_url,
                 )
             html, text = render_digest(entries)
-            send_resend_email(
-                client,
-                api_key=api_key,
-                from_email=from_email,
+            send_smtp_email(
+                smtp=smtp,
                 to_email=to_email,
                 subject=f"Sitewatch digest: {len(entries)} updates",
                 html=html,
@@ -428,20 +503,16 @@ def process_due_digests(
 
 
 def run_worker() -> None:
-    api_key, from_email, app_base_url = require_email_settings(settings)
-    with httpx.Client(timeout=30) as client:
-        while True:
-            process_due_digests(
-                SessionLocal,
-                client,
-                api_key=api_key,
-                from_email=from_email,
-                app_base_url=app_base_url,
-                max_attempts=settings.email_max_attempts,
-                retry_base=settings.email_retry_base_seconds,
-                retry_max=settings.email_retry_max_seconds,
-            )
-            time.sleep(settings.email_worker_poll_seconds)
+    smtp = require_email_settings(settings)
+    while True:
+        process_due_digests(
+            SessionLocal,
+            smtp=smtp,
+            max_attempts=settings.email_max_attempts,
+            retry_base=settings.email_retry_base_seconds,
+            retry_max=settings.email_retry_max_seconds,
+        )
+        time.sleep(settings.email_worker_poll_seconds)
 
 
 def main() -> None:

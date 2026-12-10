@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -44,19 +45,22 @@
   --muted: #a7b4ac;
   --line: #2b3a34;
   --glow: rgba(82, 120, 91, .2);
+  --card: #15211e;
+  --card-foreground: #edf4ee;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
 
 .dark [class*="bg-white"],
-.dark [class*="bg-[#f7f8f6]"],
-.dark [class*="bg-[#f8faf7]"],
-.dark [class*="bg-[#f2f4f1]"] { background-color: var(--surface) !important; }
-.dark [class*="border-[#e"],
-.dark [class*="border-[#d"] { border-color: var(--line) !important; }
-.dark [class*="text-[#172522]"],
-.dark [class*="text-[#24372e]"],
-.dark [class*="text-[#304239]"],
-.dark [class*="text-[#22352c]"] { color: var(--ink) !important; }
+.dark [class*="bg-[#f"],
+.dark [class*="bg-[#e"],
+.dark [class*="bg-[#d"],
+.dark [class*="bg-[#c"] { background-color: #1b2522 !important; }
+.dark [class*="bg-[#102d2a]"],
+.dark [class*="bg-[#21443e]"] { background-color: #102d2a !important; }
+.dark [class*="bg-[#d6f36a]"] { background-color: #d6f36a !important; }
+.dark [class*="border-[#"] { border-color: #34433d !important; }
+.dark [class*="text-[#"] { color: var(--ink) !important; }
 .dark [class*="text-[#d6f36a]"] { color: #d6f36a !important; }
+.dark [class*="text-white"] { color: #f4f7f4 !important; }

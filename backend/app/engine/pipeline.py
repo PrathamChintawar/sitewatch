@@ -224,7 +224,18 @@ def _fetch_page(
 
 
 def _extract_blocks(html: str, selector: str | None) -> list[ContentBlock]:
-    return extract_selector(html, selector) if selector is not None else extract_main(html)
+    if selector is not None:
+        return extract_selector(html, selector)
+    main_blocks = extract_main(html)
+    if main_blocks:
+        return main_blocks
+    # JS-heavy app shells often contain useful text without an article/main
+    # structure that Trafilatura recognizes. Preserve semantic body text as a
+    # fallback so these pages do not silently become empty, unmonitored hashes.
+    try:
+        return extract_selector(html, "body")
+    except ValueError:
+        return []
 
 
 def _resolve_selector_masks(

@@ -84,7 +84,8 @@ export interface paths {
         get: operations["get_monitor_monitors__monitor_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Monitor */
+        delete: operations["delete_monitor_monitors__monitor_id__delete"];
         options?: never;
         head?: never;
         /** Update Monitor */
@@ -300,6 +301,23 @@ export interface paths {
         head?: never;
         /** Update Notification Preferences */
         patch: operations["update_notification_preferences_users_me_notification_preferences_patch"];
+        trace?: never;
+    };
+    "/users/me/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Account */
+        delete: operations["delete_account_users_me_account_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -894,6 +912,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MonitorResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_monitor_monitors__monitor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -1552,6 +1599,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    delete_account_users_me_account_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

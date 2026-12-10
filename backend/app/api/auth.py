@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.models import User
+from app.workers.email_worker import send_welcome_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 GOOGLE_TOKEN_INFO_URL = "https://oauth2.googleapis.com/tokeninfo"
@@ -87,16 +88,20 @@ def exchange_google_token(
         raise _invalid_google_token()
 
     user = db.scalar(select(User).where(User.google_subject == subject))
+    created = False
     if user is None:
         user = db.scalar(select(User).where(User.email == email))
         if user is None:
             user = User(id=uuid4(), email=email, google_subject=subject)
             db.add(user)
+            created = True
         else:
             user.google_subject = subject
         db.commit()
         db.refresh(user)
 
+    if created:
+        send_welcome_email(user.email)
     return _token_response(user)
 
 
@@ -114,6 +119,7 @@ def signup_with_password(
     db.add(user)
     db.commit()
     db.refresh(user)
+    send_welcome_email(user.email)
     return _token_response(user)
 
 

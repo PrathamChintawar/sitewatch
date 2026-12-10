@@ -4,6 +4,7 @@ import type { components } from "@/lib/api/schema";
 
 type MonitorCreate = components["schemas"]["MonitorCreate"];
 type MonitorUpdate = components["schemas"]["MonitorUpdate"];
+type MonitorStatusUpdate = components["schemas"]["MonitorStatusUpdate"];
 type MonitorResponse = components["schemas"]["MonitorResponse"];
 type MonitorPage = components["schemas"]["PageResponse_MonitorResponse_"];
 type ChangeEventResponse = components["schemas"]["ChangeEventResponse"];
@@ -17,6 +18,8 @@ type MaskCreate = components["schemas"]["MaskCreate"];
 type MaskUpdate = components["schemas"]["MaskUpdate"];
 type MaskPage = components["schemas"]["PageResponse_MaskResponse_"];
 type ScreenshotMetadata = components["schemas"]["ScreenshotMetadataResponse"];
+type JobResponse = components["schemas"]["JobResponse"];
+type NotificationPreferences = components["schemas"]["NotificationPreferencesResponse"];
 
 export class SitewatchApiError extends Error {
   constructor(
@@ -89,6 +92,31 @@ export function createMonitor(token: string, payload: MonitorCreate): Promise<Mo
 
 export function updateMonitor(token: string, monitorId: string, payload: MonitorUpdate): Promise<MonitorResponse> {
   return request<MonitorResponse>(`/monitors/${encodeURIComponent(monitorId)}`, token, payload, "PATCH");
+}
+
+export function updateMonitorStatus(token: string, monitorId: string, status: "active" | "paused"): Promise<MonitorResponse> {
+  const payload: MonitorStatusUpdate = { status };
+  return request<MonitorResponse>(`/monitors/${encodeURIComponent(monitorId)}/status`, token, payload, "PATCH");
+}
+
+export async function deleteMonitor(token: string, monitorId: string): Promise<void> {
+  await request<null>(`/monitors/${encodeURIComponent(monitorId)}`, token, undefined, "DELETE");
+}
+
+export function checkMonitorNow(token: string, monitorId: string): Promise<JobResponse> {
+  return request<JobResponse>(`/monitors/${encodeURIComponent(monitorId)}/check-now`, token, {}, "POST");
+}
+
+export function getNotificationPreferences(token: string): Promise<NotificationPreferences> {
+  return request<NotificationPreferences>("/users/me/notification-preferences", token);
+}
+
+export function updateNotificationPreferences(token: string, digestCadence: "hourly" | "daily"): Promise<NotificationPreferences> {
+  return request<NotificationPreferences>("/users/me/notification-preferences", token, { digest_cadence: digestCadence }, "PATCH");
+}
+
+export async function deleteAccount(token: string): Promise<void> {
+  await request<null>("/users/me/account", token, undefined, "DELETE");
 }
 
 export function createTriggerRule(
@@ -164,7 +192,10 @@ export type {
   ChangeEventResponse,
   CheckPage,
   MonitorCreate,
+  JobResponse,
+  NotificationPreferences,
   MonitorUpdate,
+  MonitorStatusUpdate,
   MonitorPage,
   MonitorResponse,
   MaskCreate,

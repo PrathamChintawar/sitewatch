@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Layers3, Pencil, Plus, ShieldAlert, PauseCircle } from "lucide-react";
+import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, Plus, ShieldAlert, PauseCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { listMonitors, SitewatchApiError, type MonitorResponse } from "@/lib/api/client";
 import { getSitewatchAccessToken } from "@/lib/api/token";
+import { MonitorActions } from "./monitor-actions";
 
 const PAGE_SIZE = 25;
 
-type StatusLabel = "healthy" | "blocked" | "broken" | "paused" | "unknown";
+type StatusLabel = "active" | "blocked" | "broken" | "paused" | "unknown";
 
 const statusPresentation: Record<StatusLabel, { label: string; className: string; icon: LucideIcon }> = {
-  healthy: { label: "Healthy", className: "border-[#dce9db] bg-[#f1f8ef] text-[#4d7150]", icon: CheckCircle2 },
+  active: { label: "Active", className: "border-[#dce9db] bg-[#f1f8ef] text-[#4d7150]", icon: CheckCircle2 },
   blocked: { label: "Blocked", className: "border-[#f0e2c9] bg-[#fff8eb] text-[#92703c]", icon: ShieldAlert },
   broken: { label: "Broken", className: "border-[#efd9d4] bg-[#fff5f2] text-[#a85b4a]", icon: AlertCircle },
   paused: { label: "Paused", className: "border-[#e2e7e3] bg-[#f4f6f4] text-[#6f7b73]", icon: PauseCircle },
@@ -18,7 +19,7 @@ const statusPresentation: Record<StatusLabel, { label: string; className: string
 };
 
 function statusFor(value: string): StatusLabel {
-  if (value === "active") return "healthy";
+  if (value === "active") return "active";
   if (value === "blocked" || value === "broken" || value === "paused") return value;
   return "unknown";
 }
@@ -38,6 +39,10 @@ function lastCheckedLabel(value: string | null): string {
   }).format(new Date(value));
 }
 
+function scheduledLabel(value: string): string {
+  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+}
+
 function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
   const presentation = statusPresentation[statusFor(monitor.status)];
   const StatusIcon = presentation.icon;
@@ -51,32 +56,22 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
 
   return (
     <Card className="border-[#e5eae5] bg-white shadow-[0_12px_38px_-30px_rgba(20,42,35,0.22)] transition hover:border-[#d4dfd5] hover:shadow-[0_18px_42px_-30px_rgba(20,42,35,0.24)]">
-      <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:px-5 sm:py-4">
-        <div className="flex min-w-0 flex-1 items-center gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f0f4ef] text-[#587363]"><Globe2 className="size-4.5" /></span>
-          <div className="min-w-0">
-            <a href={monitor.url} target="_blank" rel="noreferrer" className="group inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-[#24372e] hover:text-[#56765d]">
-              <span className="truncate">{hostname}</span><ExternalLink className="size-3 shrink-0 opacity-0 transition group-hover:opacity-70" />
-            </a>
-            <p className="truncate text-xs text-[#909a92]">{monitor.url}</p>
+      <CardContent className="p-4 sm:p-5">
+        <div className="flex items-start gap-3.5">
+          <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#f0f4ef] text-[#587363]"><Globe2 className="size-4.5" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><a href={monitor.url} target="_blank" rel="noreferrer" className="group inline-flex max-w-full items-center gap-1.5 text-sm font-semibold text-[#24372e] hover:text-[#56765d]"><span className="truncate">{hostname}</span><ExternalLink className="size-3 shrink-0 opacity-0 transition group-hover:opacity-70" /></a><span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${presentation.className}`}><StatusIcon className="size-3.5" />{presentation.label}</span></div>
+            <p className="mt-1 truncate text-xs text-[#909a92]" title={monitor.url}>{monitor.url}</p>
           </div>
+          <MonitorActions monitorId={monitor.id} hostname={hostname} status={monitor.status} />
         </div>
-
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pl-[54px] text-xs text-[#758078] sm:pl-0">
-          <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5 text-[#98a29b]" />{frequencyLabel(monitor.frequency_seconds)}</span>
-          {monitor.use_js && <span className="inline-flex items-center gap-1.5"><Code2 className="size-3.5 text-[#98a29b]" />JavaScript</span>}
-          {monitor.css_selector && <span className="max-w-44 truncate rounded-md bg-[#f4f6f3] px-2 py-1 font-mono text-[11px] text-[#77847a]" title={monitor.css_selector}>{monitor.css_selector}</span>}
-        </div>
-
-        <div className="flex items-center justify-between gap-3 border-t border-[#eff1ef] pt-3 pl-[54px] sm:min-w-[18rem] sm:justify-end sm:border-0 sm:pt-0 sm:pl-0">
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${presentation.className}`}><StatusIcon className="size-3.5" />{presentation.label}</span>
-          <span className="min-w-32 text-right text-xs text-[#7d8880]" title={monitor.last_checked_at ?? undefined}>
-            <span className="block text-[10px] uppercase tracking-[0.1em] text-[#a1aaa3]">Last checked</span>
-            <time dateTime={monitor.last_checked_at ?? undefined}>{lastChecked}</time>
-          </span>
-          <Link href={`/monitors/${monitor.id}/history`} aria-label={`View change history for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><History className="size-4" /></Link>
-          <Link href={`/monitors/${monitor.id}/masks`} aria-label={`Edit masks for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><Layers3 className="size-4" /></Link>
-          <Link href={`/monitors/${monitor.id}/edit`} aria-label={`Edit monitor ${hostname}`} title="Edit monitor" className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><Pencil className="size-4" /></Link>
+        <div className="ml-[54px] mt-4 flex flex-col gap-3 border-t border-[#eff1ef] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#758078]">
+            <span className="inline-flex items-center gap-1.5"><Clock3 className="size-3.5 text-[#98a29b]" />{frequencyLabel(monitor.frequency_seconds)}</span>
+            {monitor.use_js && <span className="inline-flex items-center gap-1.5"><Code2 className="size-3.5 text-[#98a29b]" />JavaScript</span>}
+            {monitor.css_selector && <span className="max-w-56 truncate rounded-md bg-[#f4f6f3] px-2 py-1 font-mono text-[11px] text-[#77847a]" title={monitor.css_selector}>{monitor.css_selector}</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-[#7d8880] sm:justify-end"><span title={monitor.last_checked_at ?? undefined}><span className="text-[#a0aaa2]">Last check</span> · {lastChecked}</span><span title={monitor.next_check_at}><span className="text-[#a0aaa2]">Next check</span> · {scheduledLabel(monitor.next_check_at)}</span></div>
         </div>
       </CardContent>
     </Card>
@@ -150,6 +145,7 @@ export default async function DashboardPage({
           <p className="text-sm font-medium text-[#708078]">Your workspace</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-[-0.04em] text-[#172522] sm:text-4xl">Watchlist</h1>
           <p className="mt-2 text-sm text-[#748079]">A clear view of the pages you’re keeping an eye on.</p>
+          <p className="mt-1 text-xs text-[#89948c]">Active means scheduled for checks. Blocked or broken marks a check problem.</p>
         </div>
         <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
           {!error && <span className="text-xs font-medium text-[#8a948d]">{total} {total === 1 ? "monitor" : "monitors"}</span>}
@@ -164,9 +160,6 @@ export default async function DashboardPage({
         <EmptyState pageHasNoItems={total > 0} />
       ) : (
         <>
-          <div className="mb-3 mt-8 hidden items-center px-5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#a0aaa2] sm:flex">
-            <span className="flex-1">Page</span><span className="w-[34rem]">Settings</span><span className="min-w-64 text-right">Status and last check</span>
-          </div>
           <div className="space-y-3">
             {monitors.map((monitor) => <MonitorRow key={monitor.id} monitor={monitor} />)}
           </div>

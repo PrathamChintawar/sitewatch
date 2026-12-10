@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -23,11 +24,13 @@ from app.api.schemas import (
     MonitorUpdate,
     PageResponse,
 )
+from app.core.config import settings
 from app.core.database import get_db
 from app.engine.jobs import enqueue_job
 from app.engine.scheduling import scheduled_next_check_at
 from app.engine.ssrf import validate_url
-from app.models import Monitor, User
+from app.models import Check, Monitor, Snapshot, User
+from app.storage.disk import DiskStorage
 
 router = APIRouter(prefix="/monitors", tags=["monitors"])
 
@@ -87,6 +90,27 @@ def get_monitor(
     return _get_owned_monitor(db, current_user, monitor_id)
 
 
+@router.delete("/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_monitor(
+    monitor_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    monitor = _get_owned_monitor(db, current_user, monitor_id)
+    screenshot_keys = db.scalars(
+        select(Snapshot.screenshot_key)
+        .join(Check, Snapshot.check_id == Check.id)
+        .where(Check.monitor_id == monitor_id, Snapshot.screenshot_key.is_not(None))
+    ).all()
+    db.delete(monitor)
+    db.commit()
+    storage = DiskStorage(Path(settings.snapshot_dir))
+    for key in screenshot_keys:
+        if key:
+            storage.delete(key)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.patch("/{monitor_id}", response_model=MonitorResponse)
 def update_monitor(
     monitor_id: UUID,
@@ -109,6 +133,9 @@ def update_monitor(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="At least one monitor field must be provided",
         )
+
+    if "frequency_seconds" in updates or "url" in updates:
+        updates["next_check_at"] = datetime.now(timezone.utc)
 
     return _update_owned_monitor(db, current_user, monitor_id, updates)
 

@@ -111,6 +111,18 @@ Run the scheduler from `backend` to enqueue due active monitors:
 uv run python -m app.workers.scheduler
 ```
 
+For local development, start the scheduler, HTTP worker, browser worker, and
+API together with one command:
+
+```cmd
+uv run python -m app.dev
+```
+
+Keep this process running while you expect interval checks. Without the
+scheduler and the matching queue worker, the API can accept monitors but will
+not perform scheduled checks. The email worker is also started when its SMTP
+settings are present.
+
 Run the workers from `backend` (or use the Windows `.cmd` scripts under
 `scripts`). The browser worker starts two isolated Playwright worker processes
 by default; configure limits in `.env`. Transient failures retry up to five
@@ -132,10 +144,14 @@ scripts\run_browser_worker.cmd
 
 ## Email digests
 
-Email delivery uses the Resend HTTP API through `httpx`; no SDK or dependency
-is needed. Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `APP_BASE_URL` in the
-worker environment. The API can start without these values, but the email
-worker fails clearly if any are missing. Never commit the API key.
+Email delivery uses SMTP through Python's standard library. Set `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_FROM_EMAIL`, and `APP_BASE_URL` in the backend environment.
+For port 587, use `SMTP_STARTTLS=true` and `SMTP_USE_SSL=false`; for port 465,
+use `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false`. Set `SMTP_USERNAME` and
+`SMTP_PASSWORD` together when the server requires authentication; authenticated
+SMTP connections require SSL or STARTTLS. Keep the password secret and never
+commit it. New-account welcome messages and digest notifications use the same
+SMTP configuration.
 
 Users can choose hourly or daily digests through the authenticated
 `GET/PATCH /users/me/notification-preferences` endpoints; hourly is the default.
@@ -144,7 +160,7 @@ minor untyped blocks in a collapsed HTML section, and link to
 `APP_BASE_URL/changes/{event_id}`. Blocked/broken monitor alerts appear at the
 top of the digest. The worker caps outbound attempts at five per user per UTC
 day; notifications beyond the cap remain queued for the next eligible digest.
-Transient Resend failures use bounded exponential retries.
+Transient SMTP failures use bounded exponential retries.
 
 Apply the email-delivery migration before starting the email worker, then run:
 
@@ -152,7 +168,8 @@ Apply the email-delivery migration before starting the email worker, then run:
 scripts\run_email_worker.cmd
 ```
 
-Email tests use `httpx.MockTransport`; they never send real email.
+Email delivery requires a reachable SMTP server; the worker logs and retries
+temporary connection or server failures.
 
 Check and event history is available at
 `GET /monitors/{monitor_id}/checks` and
