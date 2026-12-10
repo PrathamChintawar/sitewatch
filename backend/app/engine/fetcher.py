@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -52,6 +52,7 @@ class HttpFetchResult:
 class BrowserFetchResult:
     html: str
     screenshot: bytes | None
+    mask_regions: list[dict[str, float | str]] = field(default_factory=list)
     status: int | None = None
 
 
@@ -145,12 +146,14 @@ class BrowserSession:
         url: str,
         *,
         screenshot: bool = False,
+        mask_selectors: list[str] | None = None,
         before_request: BeforeRequest | None = None,
     ) -> BrowserFetchResult:
         return _fetch_browser(
             self._browser,
             url,
             screenshot=screenshot,
+            mask_selectors=mask_selectors,
             before_request=before_request,
         )
 
@@ -176,11 +179,13 @@ def _fetch_browser(
     url: str,
     *,
     screenshot: bool,
+    mask_selectors: list[str] | None,
     before_request: BeforeRequest | None,
 ) -> BrowserFetchResult:
     validate_url(url)
     blocked_requests: list[ValueError] = []
     screenshot_bytes: bytes | None = None
+    mask_regions: list[dict[str, float | str]] = []
     status: int | None = None
 
     context = browser.new_context(
@@ -240,6 +245,37 @@ def _fetch_browser(
             raise blocked_requests[0]
         html = page.content()
         if screenshot:
+            mask_regions = page.evaluate("""(selectors) => {
+              const width = Math.max(document.documentElement.scrollWidth, document.body?.scrollWidth ?? 0, 1);
+              const height = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0, 1);
+              const pathFor = (node) => {
+                const parts = [];
+                for (let current = node; current && current.nodeType === Node.ELEMENT_NODE; current = current.parentElement) {
+                  const tag = current.tagName.toLowerCase();
+                  let position = 1;
+                  for (let sibling = current.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+                    if (sibling.tagName.toLowerCase() === tag) position += 1;
+                  }
+                  parts.push(`${tag}:nth-of-type(${position})`);
+                }
+                return parts.reverse().join(' > ');
+              };
+              const regions = [];
+              const addRegion = (node, selector = null) => {
+                const rect = node.getBoundingClientRect();
+                const left = Math.max(0, rect.left + window.scrollX);
+                const top = Math.max(0, rect.top + window.scrollY);
+                const right = Math.min(width, rect.right + window.scrollX);
+                const bottom = Math.min(height, rect.bottom + window.scrollY);
+                if (right <= left || bottom <= top) return;
+                regions.push({ dom_path: pathFor(node), selector, left: left / width, top: top / height, width: (right - left) / width, height: (bottom - top) / height });
+              };
+              for (const node of document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, tr')) addRegion(node);
+              for (const selector of selectors) {
+                try { for (const node of document.querySelectorAll(selector)) addRegion(node, selector); } catch {}
+              }
+              return regions;
+            }""", mask_selectors or [])
             screenshot_bytes = page.screenshot(full_page=True)
     finally:
         context.close()
@@ -247,6 +283,7 @@ def _fetch_browser(
     return BrowserFetchResult(
         html=html,
         screenshot=screenshot_bytes,
+        mask_regions=mask_regions,
         status=status,
     )
 
@@ -255,6 +292,7 @@ def fetch_browser(
     url: str,
     *,
     screenshot: bool = False,
+    mask_selectors: list[str] | None = None,
     before_request: BeforeRequest | None = None,
     browser_session: BrowserSession | None = None,
 ) -> BrowserFetchResult:
@@ -262,11 +300,13 @@ def fetch_browser(
         return browser_session.fetch(
             url,
             screenshot=screenshot,
+            mask_selectors=mask_selectors,
             before_request=before_request,
         )
     with BrowserSession() as session:
         return session.fetch(
             url,
             screenshot=screenshot,
+            mask_selectors=mask_selectors,
             before_request=before_request,
         )

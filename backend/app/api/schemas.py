@@ -132,6 +132,21 @@ class MaskResponse(BaseModel):
     reason: str
 
 
+class MaskRegionResponse(BaseModel):
+    dom_path: str
+    selector: str | None = None
+    left: float = Field(ge=0, le=1)
+    top: float = Field(ge=0, le=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+
+class ScreenshotMetadataResponse(BaseModel):
+    available: bool
+    captured_at: datetime | None
+    regions: list[MaskRegionResponse]
+
+
 class TriggerConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

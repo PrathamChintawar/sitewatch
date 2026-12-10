@@ -165,6 +165,40 @@ export interface paths {
         patch: operations["update_rule_monitors__monitor_id__rules__rule_id__patch"];
         trace?: never;
     };
+    "/monitors/{monitor_id}/screenshot/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Screenshot Metadata */
+        get: operations["get_screenshot_metadata_monitors__monitor_id__screenshot_metadata_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors/{monitor_id}/screenshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Screenshot */
+        get: operations["get_screenshot_monitors__monitor_id__screenshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitors/{monitor_id}/checks": {
         parameters: {
             query?: never;
@@ -348,6 +382,21 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** MaskRegionResponse */
+        MaskRegionResponse: {
+            /** Dom Path */
+            dom_path: string;
+            /** Selector */
+            selector?: string | null;
+            /** Left */
+            left: number;
+            /** Top */
+            top: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
         };
         /** MaskResponse */
         MaskResponse: {
@@ -557,6 +606,15 @@ export interface components {
         /** RuleUpdate */
         RuleUpdate: {
             config: components["schemas"]["TriggerConfig"];
+        };
+        /** ScreenshotMetadataResponse */
+        ScreenshotMetadataResponse: {
+            /** Available */
+            available: boolean;
+            /** Captured At */
+            captured_at: string | null;
+            /** Regions */
+            regions: components["schemas"]["MaskRegionResponse"][];
         };
         /** TokenResponse */
         TokenResponse: {
@@ -1163,6 +1221,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RuleResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_screenshot_metadata_monitors__monitor_id__screenshot_metadata_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenshotMetadataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_screenshot_monitors__monitor_id__screenshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

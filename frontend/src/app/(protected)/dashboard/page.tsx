@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Plus, ShieldAlert, PauseCircle } from "lucide-react";
+import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Layers3, Plus, ShieldAlert, PauseCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { listMonitors, SitewatchApiError, type MonitorResponse } from "@/lib/api/client";
@@ -75,6 +75,7 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
             <time dateTime={monitor.last_checked_at ?? undefined}>{lastChecked}</time>
           </span>
           <Link href={`/monitors/${monitor.id}/history`} aria-label={`View change history for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><History className="size-4" /></Link>
+          <Link href={`/monitors/${monitor.id}/masks`} aria-label={`Edit masks for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><Layers3 className="size-4" /></Link>
         </div>
       </CardContent>
     </Card>

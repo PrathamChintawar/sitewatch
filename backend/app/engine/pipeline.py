@@ -55,6 +55,7 @@ class _StoredSnapshot:
     content_hash: str
     selector: str | None
     use_js: bool
+    mask_regions: list[dict[str, float | str]]
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class _PreparedCheck:
     blocks: list[ContentBlock]
     content_hash: str
     screenshot: bytes | None
+    mask_regions: list[dict[str, float | str]]
     save_snapshot: bool
     change_event: tuple[dict[str, Any], list[dict[str, Any]]] | None = None
 
@@ -90,11 +92,13 @@ def _decode_snapshot(data: bytes) -> _StoredSnapshot:
     stored_hash = value.get("content_hash")
     selector = value.get("selector")
     use_js = value.get("js")
+    raw_regions = value.get("mask_regions", [])
     if (
         not isinstance(raw_blocks, list)
         or not isinstance(stored_hash, str)
         or (selector is not None and not isinstance(selector, str))
         or not isinstance(use_js, bool)
+        or not isinstance(raw_regions, list)
     ):
         raise ValueError("Stored snapshot is missing required fields")
 
@@ -117,11 +121,27 @@ def _decode_snapshot(data: bytes) -> _StoredSnapshot:
     if content_hash(blocks) != stored_hash:
         raise ValueError("Stored snapshot hash does not match its blocks")
 
+    mask_regions: list[dict[str, float | str]] = []
+    for item in raw_regions:
+        if not isinstance(item, dict):
+            raise ValueError("Stored snapshot contains an invalid mask region")
+        path = item.get("dom_path")
+        values = (item.get("left"), item.get("top"), item.get("width"), item.get("height"))
+        if not isinstance(path, str) or any(not isinstance(number, (int, float)) for number in values):
+            raise ValueError("Stored snapshot contains an invalid mask region")
+        if any(number < 0 or number > 1 for number in values) or values[2] == 0 or values[3] == 0:
+            raise ValueError("Stored snapshot contains an invalid mask region")
+        selector = item.get("selector")
+        if selector is not None and not isinstance(selector, str):
+            raise ValueError("Stored snapshot contains an invalid mask region")
+        mask_regions.append({"dom_path": path, "selector": selector or "", "left": float(values[0]), "top": float(values[1]), "width": float(values[2]), "height": float(values[3])})
+
     return _StoredSnapshot(
         blocks=blocks,
         content_hash=stored_hash,
         selector=selector,
         use_js=use_js,
+        mask_regions=mask_regions,
     )
 
 
@@ -132,6 +152,7 @@ def _encode_snapshot(snapshot: _StoredSnapshot) -> bytes:
         "content_hash": snapshot.content_hash,
         "selector": snapshot.selector,
         "js": snapshot.use_js,
+        "mask_regions": snapshot.mask_regions,
     }
     encoded = json.dumps(
         value,
@@ -151,12 +172,14 @@ def _fetch_page(
     *,
     browser_session: BrowserSession | None = None,
     before_request: BeforeRequest | None = None,
-) -> tuple[str, bytes | None]:
+    mask_selectors: list[str] | None = None,
+) -> tuple[str, bytes | None, list[dict[str, float | str]]]:
     if monitor.use_js:
         if browser_session is not None and before_request is not None:
             result = fetch_browser(
                 monitor.url,
                 screenshot=True,
+                mask_selectors=mask_selectors,
                 browser_session=browser_session,
                 before_request=before_request,
             )
@@ -164,22 +187,24 @@ def _fetch_page(
             result = fetch_browser(
                 monitor.url,
                 screenshot=True,
+                mask_selectors=mask_selectors,
                 browser_session=browser_session,
             )
         elif before_request is not None:
             result = fetch_browser(
                 monitor.url,
                 screenshot=True,
+                mask_selectors=mask_selectors,
                 before_request=before_request,
             )
         else:
-            result = fetch_browser(monitor.url, screenshot=True)
+            result = fetch_browser(monitor.url, screenshot=True, mask_selectors=mask_selectors)
         if result.status is not None and result.status >= 400:
             raise HttpStatusCheckError(result.status)
         html = result.html
         if is_captcha_page(html):
             raise CaptchaPageError("CAPTCHA challenge detected")
-        return html, result.screenshot
+        return html, result.screenshot, result.mask_regions
 
     if before_request is None:
         result = fetch_http(monitor.url)
@@ -195,7 +220,7 @@ def _fetch_page(
     html = response.text
     if is_captcha_page(html):
         raise CaptchaPageError("CAPTCHA challenge detected")
-    return html, None
+    return html, None, []
 
 
 def _extract_blocks(html: str, selector: str | None) -> list[ContentBlock]:
@@ -368,6 +393,7 @@ def _prepare_check(
     monitor: Monitor,
     screenshot: bytes | None,
     html: str,
+    mask_regions: list[dict[str, float | str]],
 ) -> _PreparedCheck:
     masks = _resolve_selector_masks(html, _load_masks(session, monitor.id))
     current_blocks = normalize(
@@ -380,6 +406,7 @@ def _prepare_check(
             blocks=current_blocks,
             content_hash=current_hash,
             screenshot=screenshot,
+            mask_regions=mask_regions,
             save_snapshot=True,
         )
 
@@ -389,6 +416,7 @@ def _prepare_check(
             blocks=current_blocks,
             content_hash=current_hash,
             screenshot=screenshot,
+            mask_regions=mask_regions,
             save_snapshot=True,
         )
 
@@ -398,8 +426,9 @@ def _prepare_check(
         return _PreparedCheck(
             blocks=current_blocks,
             content_hash=current_hash,
-            screenshot=None,
-            save_snapshot=False,
+            screenshot=screenshot,
+            mask_regions=mask_regions,
+            save_snapshot=screenshot is not None,
         )
 
     report = diff_blocks(comparable_old_blocks, current_blocks)
@@ -407,8 +436,9 @@ def _prepare_check(
         return _PreparedCheck(
             blocks=current_blocks,
             content_hash=current_hash,
-            screenshot=None,
-            save_snapshot=False,
+            screenshot=screenshot,
+            mask_regions=mask_regions,
+            save_snapshot=screenshot is not None,
         )
 
     typed_changes = extract_typed_changes(report)
@@ -421,6 +451,7 @@ def _prepare_check(
         blocks=current_blocks,
         content_hash=current_hash,
         screenshot=screenshot,
+        mask_regions=mask_regions,
         save_snapshot=True,
         change_event=event,
     )
@@ -451,6 +482,7 @@ def _finish_check(
                         content_hash=prepared.content_hash,
                         selector=monitor.css_selector,
                         use_js=monitor.use_js,
+                        mask_regions=prepared.mask_regions,
                     )
                 ),
                 screenshot_key=screenshot_key,
@@ -550,12 +582,15 @@ def run_check(
     check_id = check.id
 
     try:
-        html, screenshot = _fetch_page(
+        html, screenshot, mask_regions = _fetch_page(
             monitor,
             browser_session=browser_session,
             before_request=before_request,
+            mask_selectors=session.scalars(
+                select(Mask.selector).where(Mask.monitor_id == monitor_id, Mask.selector.is_not(None))
+            ).all(),
         )
-        prepared = _prepare_check(session, monitor, screenshot, html)
+        prepared = _prepare_check(session, monitor, screenshot, html, mask_regions)
     except SQLAlchemyError:
         session.rollback()
         raise

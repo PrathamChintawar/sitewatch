@@ -11,6 +11,11 @@ type CheckPage = components["schemas"]["PageResponse_CheckResponse_"];
 type NotRelevantResponse = components["schemas"]["NotRelevantResponse"];
 type RuleCreate = components["schemas"]["RuleCreate"];
 type RuleResponse = components["schemas"]["RuleResponse"];
+type MaskResponse = components["schemas"]["MaskResponse"];
+type MaskCreate = components["schemas"]["MaskCreate"];
+type MaskUpdate = components["schemas"]["MaskUpdate"];
+type MaskPage = components["schemas"]["PageResponse_MaskResponse_"];
+type ScreenshotMetadata = components["schemas"]["ScreenshotMetadataResponse"];
 
 export class SitewatchApiError extends Error {
   constructor(
@@ -49,7 +54,7 @@ async function request<T>(
   path: string,
   token: string,
   body?: unknown,
-  method?: "GET" | "POST",
+  method?: "GET" | "POST" | "PATCH" | "DELETE",
 ): Promise<T> {
   const baseUrl = process.env.SITEWATCH_API_URL;
   if (!baseUrl) throw new Error("SITEWATCH_API_URL is not configured.");
@@ -129,6 +134,26 @@ export function markEventNotRelevant(token: string, eventId: string): Promise<No
   return request<NotRelevantResponse>(`/change-events/${encodeURIComponent(eventId)}/not-relevant`, token, undefined, "POST");
 }
 
+export function listMasks(token: string, monitorId: string): Promise<MaskPage> {
+  return request<MaskPage>(`/monitors/${encodeURIComponent(monitorId)}/masks?limit=100&offset=0`, token);
+}
+
+export function createMask(token: string, monitorId: string, payload: MaskCreate): Promise<MaskResponse> {
+  return request<MaskResponse>(`/monitors/${encodeURIComponent(monitorId)}/masks`, token, payload);
+}
+
+export function updateMask(token: string, monitorId: string, maskId: string, payload: MaskUpdate): Promise<MaskResponse> {
+  return request<MaskResponse>(`/monitors/${encodeURIComponent(monitorId)}/masks/${encodeURIComponent(maskId)}`, token, payload, "PATCH");
+}
+
+export async function deleteMask(token: string, monitorId: string, maskId: string): Promise<void> {
+  await request<null>(`/monitors/${encodeURIComponent(monitorId)}/masks/${encodeURIComponent(maskId)}`, token, undefined, "DELETE");
+}
+
+export function getScreenshotMetadata(token: string, monitorId: string): Promise<ScreenshotMetadata> {
+  return request<ScreenshotMetadata>(`/monitors/${encodeURIComponent(monitorId)}/screenshot/metadata`, token);
+}
+
 export type {
   ChangeEventPage,
   ChangeEventResponse,
@@ -136,6 +161,11 @@ export type {
   MonitorCreate,
   MonitorPage,
   MonitorResponse,
+  MaskCreate,
+  MaskPage,
+  MaskResponse,
+  MaskUpdate,
+  ScreenshotMetadata,
   NotRelevantResponse,
   RuleCreate,
   RuleResponse,

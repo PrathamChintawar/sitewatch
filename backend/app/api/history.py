@@ -1,7 +1,8 @@
 from typing import Annotated
+from pathlib import Path
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -21,11 +22,49 @@ from app.api.schemas import (
     ChangeEventResponse,
     CheckResponse,
     PageResponse,
+    ScreenshotMetadataResponse,
 )
+from app.core.config import settings
 from app.core.database import get_db
-from app.models import ChangeEvent, Check, Monitor, User
+from app.engine.pipeline import _decode_snapshot
+from app.models import ChangeEvent, Check, Monitor, Snapshot, User
+from app.storage.disk import DiskStorage
 
 router = APIRouter(prefix="/monitors/{monitor_id}", tags=["history"])
+
+
+@router.get("/screenshot/metadata", response_model=ScreenshotMetadataResponse)
+def get_screenshot_metadata(
+    monitor_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, object]:
+    _require_owned_monitor(db, current_user, monitor_id)
+    snapshot = _latest_screenshot_snapshot(db, monitor_id)
+    if snapshot is None or snapshot.screenshot_key is None:
+        return {"available": False, "captured_at": None, "regions": []}
+    try:
+        stored = _decode_snapshot(snapshot.content)
+    except ValueError:
+        return {"available": False, "captured_at": snapshot.check.started_at, "regions": []}
+    available = snapshot.screenshot_key is not None and DiskStorage(Path(settings.snapshot_dir)).load(snapshot.screenshot_key) is not None
+    return {"available": available, "captured_at": snapshot.check.started_at, "regions": stored.mask_regions}
+
+
+@router.get("/screenshot")
+def get_screenshot(
+    monitor_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    _require_owned_monitor(db, current_user, monitor_id)
+    snapshot = _latest_screenshot_snapshot(db, monitor_id)
+    if snapshot is None or snapshot.screenshot_key is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not available")
+    image = DiskStorage(Path(settings.snapshot_dir)).load(snapshot.screenshot_key)
+    if image is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not available")
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/checks", response_model=PageResponse[CheckResponse])
@@ -86,3 +125,13 @@ def _require_owned_monitor(db: Session, user: User, monitor_id: UUID) -> None:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Monitor not found",
         )
+
+
+def _latest_screenshot_snapshot(db: Session, monitor_id: UUID) -> Snapshot | None:
+    return db.scalar(
+        select(Snapshot)
+        .join(Check, Snapshot.check_id == Check.id)
+        .where(Check.monitor_id == monitor_id, Check.status == "succeeded")
+        .order_by(Check.started_at.desc(), Check.id.desc())
+        .limit(1)
+    )
