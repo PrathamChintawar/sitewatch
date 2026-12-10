@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     auth_secret: SecretStr | None = None
     auth_issuer: str | None = None
     auth_audience: str | None = None
+    google_client_id: str | None = None
+    auth_token_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     browser_worker_concurrency: int = Field(default=2, ge=1)
     browser_restart_after_checks: int = Field(default=50, ge=1)
     worker_job_timeout_seconds: int = Field(default=60, ge=1)

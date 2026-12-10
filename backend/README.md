@@ -68,14 +68,21 @@ Run them from this directory with:
 uv run --env-file .env pytest tests/test_jobs_postgres.py
 ```
 
-## FastAPI authentication
+## Google authentication
 
-The API expects a bearer token explicitly issued by the external Auth.js
-configuration as an HS256-signed JWT. Auth.js's default encrypted session token
-is not accepted. The token must contain `sub` (the UUID in `users.id`), `exp`,
-`iss`, and `aud` claims. Configure `AUTH_SECRET`, `AUTH_ISSUER`, and
-`AUTH_AUDIENCE` in the runtime environment; authentication fails closed if any
-setting is missing. Do not commit the signing secret.
+The frontend uses Auth.js Google sign-in. After Google authenticates the user,
+the frontend sends Google's ID token to `POST /auth/google`. The API verifies
+the token with Google's token-info endpoint, checks the configured Google
+client ID and verified email, associates the stable Google subject with the
+email-keyed Sitewatch user, and returns a short-lived Sitewatch API bearer
+token. Apply the Google-auth migration before using this endpoint.
+
+Configure `AUTH_SECRET`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `GOOGLE_CLIENT_ID`
+in the backend environment. `AUTH_TOKEN_TTL_SECONDS` defaults to 3600 and is
+limited to one day. Authenticated API calls require an HS256 token containing
+`sub` (the UUID in `users.id`), `exp`, `iss`, and `aud`. Auth.js's default
+encrypted session token is not accepted as an API bearer token. Do not commit
+secrets.
 
 The API is exposed by `app.main:app` and provides owner-scoped monitor routes:
 `GET/POST /monitors`, `GET/PATCH /monitors/{monitor_id}`, and
