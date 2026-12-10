@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, Plus, ShieldAlert, PauseCircle } from "lucide-react";
+import { Activity, AlertCircle, ArrowDown, ArrowRight, ArrowUp, CheckCircle2, Clock3, Code2, ExternalLink, Globe2, History, Plus, ShieldAlert, PauseCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { listMonitors, SitewatchApiError, type MonitorResponse } from "@/lib/api/client";
@@ -68,12 +68,13 @@ function MonitorRow({ monitor }: { monitor: MonitorResponse }) {
           {monitor.css_selector && <span className="max-w-44 truncate rounded-md bg-[#f4f6f3] px-2 py-1 font-mono text-[11px] text-[#77847a]" title={monitor.css_selector}>{monitor.css_selector}</span>}
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-[#eff1ef] pt-3 pl-[54px] sm:min-w-64 sm:justify-end sm:border-0 sm:pt-0 sm:pl-0">
+        <div className="flex items-center justify-between gap-3 border-t border-[#eff1ef] pt-3 pl-[54px] sm:min-w-[18rem] sm:justify-end sm:border-0 sm:pt-0 sm:pl-0">
           <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${presentation.className}`}><StatusIcon className="size-3.5" />{presentation.label}</span>
           <span className="min-w-32 text-right text-xs text-[#7d8880]" title={monitor.last_checked_at ?? undefined}>
             <span className="block text-[10px] uppercase tracking-[0.1em] text-[#a1aaa3]">Last checked</span>
             <time dateTime={monitor.last_checked_at ?? undefined}>{lastChecked}</time>
           </span>
+          <Link href={`/monitors/${monitor.id}/history`} aria-label={`View change history for ${hostname}`} className="grid size-9 shrink-0 place-items-center rounded-lg text-[#819087] transition hover:bg-[#f0f4ef] hover:text-[#3d5d49]"><History className="size-4" /></Link>
         </div>
       </CardContent>
     </Card>

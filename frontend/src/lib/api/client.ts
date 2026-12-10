@@ -5,6 +5,10 @@ import type { components } from "@/lib/api/schema";
 type MonitorCreate = components["schemas"]["MonitorCreate"];
 type MonitorResponse = components["schemas"]["MonitorResponse"];
 type MonitorPage = components["schemas"]["PageResponse_MonitorResponse_"];
+type ChangeEventResponse = components["schemas"]["ChangeEventResponse"];
+type ChangeEventPage = components["schemas"]["PageResponse_ChangeEventResponse_"];
+type CheckPage = components["schemas"]["PageResponse_CheckResponse_"];
+type NotRelevantResponse = components["schemas"]["NotRelevantResponse"];
 type RuleCreate = components["schemas"]["RuleCreate"];
 type RuleResponse = components["schemas"]["RuleResponse"];
 
@@ -45,6 +49,7 @@ async function request<T>(
   path: string,
   token: string,
   body?: unknown,
+  method?: "GET" | "POST",
 ): Promise<T> {
   const baseUrl = process.env.SITEWATCH_API_URL;
   if (!baseUrl) throw new Error("SITEWATCH_API_URL is not configured.");
@@ -52,7 +57,7 @@ async function request<T>(
   let response: Response;
   try {
     response = await fetch(new URL(path, baseUrl), {
-      method: body === undefined ? "GET" : "POST",
+      method: method ?? (body === undefined ? "GET" : "POST"),
       headers: {
         Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -94,4 +99,44 @@ export function listMonitors(
   return request<MonitorPage>(`/monitors?${query}`, token);
 }
 
-export type { MonitorCreate, MonitorPage, MonitorResponse, RuleCreate, RuleResponse };
+export function getMonitor(token: string, monitorId: string): Promise<MonitorResponse> {
+  return request<MonitorResponse>(`/monitors/${encodeURIComponent(monitorId)}`, token);
+}
+
+export function listChangeEvents(
+  token: string,
+  monitorId: string,
+  pagination: { limit?: number; offset?: number } = {},
+): Promise<ChangeEventPage> {
+  const limit = Math.max(1, Math.min(100, Math.trunc(pagination.limit ?? 20)));
+  const offset = Math.max(0, Math.trunc(pagination.offset ?? 0));
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return request<ChangeEventPage>(`/monitors/${encodeURIComponent(monitorId)}/change-events?${query}`, token);
+}
+
+export function listChecks(
+  token: string,
+  monitorId: string,
+  pagination: { limit?: number; offset?: number } = {},
+): Promise<CheckPage> {
+  const limit = Math.max(1, Math.min(100, Math.trunc(pagination.limit ?? 100)));
+  const offset = Math.max(0, Math.trunc(pagination.offset ?? 0));
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return request<CheckPage>(`/monitors/${encodeURIComponent(monitorId)}/checks?${query}`, token);
+}
+
+export function markEventNotRelevant(token: string, eventId: string): Promise<NotRelevantResponse> {
+  return request<NotRelevantResponse>(`/change-events/${encodeURIComponent(eventId)}/not-relevant`, token, undefined, "POST");
+}
+
+export type {
+  ChangeEventPage,
+  ChangeEventResponse,
+  CheckPage,
+  MonitorCreate,
+  MonitorPage,
+  MonitorResponse,
+  NotRelevantResponse,
+  RuleCreate,
+  RuleResponse,
+};
