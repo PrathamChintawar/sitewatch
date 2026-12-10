@@ -22,6 +22,13 @@ export function DisplayPreferences() {
     setCompact(compactMode);
     applyTheme(initialTheme);
     document.documentElement.classList.toggle("compact", compactMode);
+
+    function syncThemePreference(event: Event) {
+      const next = (event as CustomEvent<Theme>).detail;
+      if (next === "light" || next === "dark" || next === "system") setTheme(next);
+    }
+    window.addEventListener("sitewatch-theme-change", syncThemePreference);
+    return () => window.removeEventListener("sitewatch-theme-change", syncThemePreference);
   }, []);
 
   function chooseTheme(next: Theme) {

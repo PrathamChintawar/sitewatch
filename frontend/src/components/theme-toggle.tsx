@@ -28,8 +28,10 @@ export function ThemeToggle() {
 
   function toggle() {
     const nextDark = !document.documentElement.classList.contains("dark");
+    const nextTheme = nextDark ? "dark" : "light";
     document.documentElement.classList.toggle("dark", nextDark);
-    localStorage.setItem("sitewatch-theme", nextDark ? "dark" : "light");
+    localStorage.setItem("sitewatch-theme", nextTheme);
+    window.dispatchEvent(new CustomEvent("sitewatch-theme-change", { detail: nextTheme }));
   }
 
   return <button type="button" onClick={toggle} aria-label={dark ? "Use light theme" : "Use dark theme"} className="grid size-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] transition hover:text-[var(--ink)]">{dark ? <Sun className="size-4" /> : <Moon className="size-4" />}</button>;
