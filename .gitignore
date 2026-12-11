@@ -25,3 +25,6 @@ backend/snapshots/
 Thumbs.db
 .vscode/
 .idea/
+
+# Unrecognized local image artifact
+/System.Windows.Threading.DispatcherTimer
