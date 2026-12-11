@@ -61,7 +61,25 @@ export function MasksEditor({ monitorId, masks, metadata }: { monitorId: string;
       {metadata.available ? <div className="bg-[#f2f4f1] p-3 sm:p-5"><div className="relative mx-auto w-full max-w-5xl overflow-hidden rounded-xl border border-[#dce2dc] bg-white shadow-sm">
         {/* eslint-disable-next-line @next/next/no-img-element -- Authenticated proxy image has page-specific full-page dimensions. */}
         <img src={`/api/monitors/${monitorId}/screenshot`} alt="Latest monitor screenshot with mask areas overlaid" className="block h-auto w-full" />
-        {masks.flatMap((mask) => regionForMask(mask, metadata).map((region, index) => <div key={`${mask.id}-${index}`} title={`${mask.source === "auto" ? "Automatic" : "User"} mask: ${mask.reason || mask.selector || mask.dom_path}`} className={`pointer-events-none absolute z-10 rounded-sm border-2 ${mask.source === "auto" ? "border-[#5e9c66] bg-[#76bd7b]/20" : "border-[#5488c7] bg-[#75a8e8]/20"} ${!mask.active ? "border-dashed opacity-55" : ""}`} style={{ left: `${region.left * 100}%`, top: `${region.top * 100}%`, width: `${region.width * 100}%`, height: `${region.height * 100}%` }} />))}
+        <svg aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          {masks.flatMap((mask) => regionForMask(mask, metadata).map((region, index) => (
+            <rect
+              key={`${mask.id}-${index}`}
+              x={region.left * 100}
+              y={region.top * 100}
+              width={region.width * 100}
+              height={region.height * 100}
+              rx="0.4"
+              fill={mask.source === "auto" ? "#76bd7b" : "#75a8e8"}
+              fillOpacity={mask.active ? "0.2" : "0.08"}
+              stroke={mask.source === "auto" ? "#5e9c66" : "#5488c7"}
+              strokeWidth="0.35"
+              strokeDasharray={mask.active ? undefined : "1 0.7"}
+            >
+              <title>{`${mask.source === "auto" ? "Automatic" : "User"} mask: ${mask.reason || mask.selector || mask.dom_path}`}</title>
+            </rect>
+          )))}
+        </svg>
       </div></div> : <div className="flex min-h-52 flex-col items-center justify-center bg-[#f8faf7] px-6 text-center"><p className="text-sm font-medium text-[#536258]">No screenshot is available yet</p><p className="mt-1.5 max-w-md text-xs leading-5 text-[#849087]">Enable JavaScript for this monitor and wait for a successful check. Your automatic masks remain listed below.</p></div>}
     </section>
 

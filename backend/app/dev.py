@@ -12,7 +12,7 @@ def main() -> int:
         ("scheduler", [sys.executable, "-m", "app.workers.scheduler"]),
         ("http worker", [sys.executable, "-m", "app.workers.http_worker"]),
         ("browser worker", [sys.executable, "-m", "app.workers.browser_worker"]),
-        ("web API", [sys.executable, "-m", "uvicorn", "app.main:app"]),
+        ("web API", [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8001", "--no-server-header"]),
     ]
     smtp_password = settings.smtp_password.get_secret_value() if settings.smtp_password else ""
     smtp_auth_is_complete = bool(settings.smtp_username) == bool(smtp_password)
