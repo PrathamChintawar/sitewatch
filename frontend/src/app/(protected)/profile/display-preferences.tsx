@@ -17,7 +17,11 @@ export function DisplayPreferences({ savedTheme }: { savedTheme: Theme }) {
   const [themeSaveMessage, setThemeSaveMessage] = useState("");
 
   useEffect(() => {
-    const initialTheme = savedTheme;
+    const storedTheme = localStorage.getItem("sitewatch-theme");
+    const validLocalTheme = storedTheme === "light" || storedTheme === "dark" || storedTheme === "system" ? storedTheme : null;
+    const initialTheme = savedTheme === "system" && validLocalTheme && validLocalTheme !== "system"
+      ? validLocalTheme
+      : savedTheme;
     const compactMode = localStorage.getItem("sitewatch-compact") === "true";
     setTheme(initialTheme);
     setCompact(compactMode);

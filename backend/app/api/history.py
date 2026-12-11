@@ -1,6 +1,7 @@
 from typing import Annotated
 from pathlib import Path
 from uuid import UUID
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
@@ -62,6 +63,41 @@ def get_screenshot(
     if snapshot is None or snapshot.screenshot_key is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not available")
     image = DiskStorage(Path(settings.snapshot_dir)).load(snapshot.screenshot_key)
+    if image is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not available")
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, no-store"})
+
+
+@router.get("/checks/{check_id}/screenshot")
+def get_check_screenshot(
+    monitor_id: UUID,
+    check_id: UUID,
+    version: Literal["current", "previous"],
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> Response:
+    _require_owned_monitor(db, current_user, monitor_id)
+    current = db.scalar(
+        select(Check).where(Check.id == check_id, Check.monitor_id == monitor_id, Check.status == "succeeded")
+    )
+    if current is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Check not found")
+
+    selected = current
+    if version == "previous":
+        selected = db.scalar(
+            select(Check)
+            .where(
+                Check.monitor_id == monitor_id,
+                Check.status == "succeeded",
+                (Check.started_at < current.started_at)
+                | ((Check.started_at == current.started_at) & (Check.id < current.id)),
+            )
+            .order_by(Check.started_at.desc(), Check.id.desc())
+            .limit(1)
+        )
+    snapshot = db.scalar(select(Snapshot).where(Snapshot.check_id == selected.id)) if selected else None
+    image = DiskStorage(Path(settings.snapshot_dir)).load(snapshot.screenshot_key) if snapshot and snapshot.screenshot_key else None
     if image is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Screenshot not available")
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, no-store"})

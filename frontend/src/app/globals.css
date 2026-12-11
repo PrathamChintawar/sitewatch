@@ -48,6 +48,10 @@
   --danger-soft: #fff1ed;
   --danger-line: #d9aaa4;
   --danger-ink: #a44e3c;
+  --snapshot-button-bg: #17212e;
+  --snapshot-button-hover: #26364b;
+  --snapshot-button-ink: #ffffff;
+  --snapshot-button-border: #17212e;
 }
 
 .dark {
@@ -83,6 +87,10 @@
   --danger-soft: #351a1c;
   --danger-line: #74363a;
   --danger-ink: #ff9b92;
+  --snapshot-button-bg: #d9e6fb;
+  --snapshot-button-hover: #c5d8f6;
+  --snapshot-button-ink: #111923;
+  --snapshot-button-border: #d9e6fb;
 }
 
 * { box-sizing: border-box; }

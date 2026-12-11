@@ -46,7 +46,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  session: { strategy: "jwt" },
+  session: { strategy: "jwt", maxAge: 10 * 60 },
   callbacks: {
     async jwt({ token, account, user }) {
       if (account?.provider === "google") {

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
+import { SessionActivity } from "@/components/session-activity";
 import { getSitewatchAccessToken } from "@/lib/api/token";
 import { getUserProfile } from "@/lib/api/client";
 
@@ -26,5 +27,5 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
       avatarUrl = null;
     }
   }
-  return <WorkspaceSidebar email={session.user.email ?? "Account"} name={displayName} avatarUrl={avatarUrl} themePreference={themePreference} signOutAction={signOutAction}>{children}</WorkspaceSidebar>;
+  return <><SessionActivity /><WorkspaceSidebar email={session.user.email ?? "Account"} name={displayName} avatarUrl={avatarUrl} themePreference={themePreference} signOutAction={signOutAction}>{children}</WorkspaceSidebar></>;
 }

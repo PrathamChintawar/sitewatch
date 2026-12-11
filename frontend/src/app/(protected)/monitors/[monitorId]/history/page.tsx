@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getMonitor, listChangeEvents, listChecks, SitewatchApiError, type ChangeEventResponse, type MonitorResponse } from "@/lib/api/client";
 import { getSitewatchAccessToken } from "@/lib/api/token";
 import { ChangeFeedbackButton } from "./change-feedback";
+import { VisualComparison } from "./visual-comparison";
 
 const PAGE_SIZE = 20;
 
@@ -179,6 +180,7 @@ function ChangeEventCard({
           <ModifiedGroup items={modified} />
           {!added.length && !removed.length && !modified.length && <div className="mt-4 flex items-center gap-2 rounded-lg bg-[#f7f8f5] px-3.5 py-3 text-sm text-[#78837b]"><FileText className="size-4" />This event has no text diff details.</div>}
         </div>
+        <VisualComparison monitorId={monitorId} checkId={event.check_id} />
       </CardContent>
     </Card>
   );

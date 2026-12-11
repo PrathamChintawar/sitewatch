@@ -18,7 +18,10 @@ export function ThemeToggle({ savedTheme }: { savedTheme?: Theme } = {}) {
   );
   useEffect(() => {
     const saved = localStorage.getItem("sitewatch-theme");
-    const theme = savedTheme ?? (saved === "dark" || saved === "light" || saved === "system" ? saved : "system");
+    const validLocalTheme = saved === "dark" || saved === "light" || saved === "system" ? saved : null;
+    const theme = savedTheme === "system" && validLocalTheme && validLocalTheme !== "system"
+      ? validLocalTheme
+      : savedTheme ?? validLocalTheme ?? "system";
     localStorage.setItem("sitewatch-theme", theme);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => {
