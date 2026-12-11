@@ -1,10 +1,22 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createMonitor, createTriggerRule, SitewatchApiError, type MonitorCreate, type RuleCreate } from "@/lib/api/client";
+import { checkMonitorNow, createMonitor, createTriggerRule, previewMonitor, SitewatchApiError, type MonitorCreate, type RuleCreate } from "@/lib/api/client";
 import { getSitewatchAccessToken } from "@/lib/api/token";
 
 export type AddMonitorState = { error?: string; partial?: string } | null;
+export type MonitorPreviewState = { imageDataUrl?: string; finalUrl?: string; status?: number | null; error?: string };
+
+export async function captureMonitorPreviewAction(input: { url: string }): Promise<MonitorPreviewState> {
+  const token = await getSitewatchAccessToken();
+  if (!token) return { error: "Your sign-in has expired. Sign in again before capturing a page." };
+  try {
+    const preview = await previewMonitor(token, { url: input.url, use_js: true });
+    return { imageDataUrl: preview.image_data_url, finalUrl: preview.final_url, status: preview.status };
+  } catch (error) {
+    return { error: error instanceof SitewatchApiError ? error.message : "Could not capture this page. Check the URL and try again." };
+  }
+}
 
 function parseTriggerRules(raw: FormDataEntryValue | null): RuleCreate[] {
   if (typeof raw !== "string" || raw.trim() === "") return [];
@@ -20,7 +32,7 @@ export async function createMonitorAction(
   const url = formData.get("url");
   const frequency = Number(formData.get("frequency_seconds"));
   const selector = formData.get("css_selector");
-  const useJs = formData.get("use_js") === "on";
+  const useJs = true;
 
   if (typeof url !== "string" || !url.trim()) return { error: "Enter a page URL." };
   if (!Number.isInteger(frequency) || frequency < 60) return { error: "Choose a check frequency of at least one minute." };
@@ -68,6 +80,13 @@ export async function createMonitorAction(
         partial: `The monitor was created, but trigger ${index + 1} could not be saved: ${reason} You can continue to your watchlist and add the trigger later.`,
       };
     }
+  }
+
+  try {
+    await checkMonitorNow(token, monitor.id);
+  } catch (error) {
+    const reason = error instanceof SitewatchApiError ? error.message : "the API could not start the check";
+    return { partial: `The monitor was created, but its initial check could not be started: ${reason} You can start a check from your watchlist.` };
   }
 
   redirect("/dashboard?created=1");

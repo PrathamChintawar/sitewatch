@@ -34,6 +34,10 @@ class User(Base):
             "email_digest_cadence IN ('hourly', 'daily')",
             name="ck_users_email_digest_cadence",
         ),
+        CheckConstraint(
+            "theme_preference IN ('light', 'dark', 'system')",
+            name="ck_users_theme_preference",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -46,6 +50,9 @@ class User(Base):
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     avatar_data: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     avatar_content_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    theme_preference: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="system", server_default=text("'system'")
+    )
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_subject: Mapped[str | None] = mapped_column(
         String(255), nullable=True, unique=True

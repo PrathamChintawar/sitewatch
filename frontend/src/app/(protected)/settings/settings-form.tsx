@@ -13,11 +13,11 @@ function EmailToggle({ name, label, description, checked }: { name: string; labe
   </label>;
 }
 
-export function SettingsForm({ cadence, enabled, changeAlertsEnabled, statusAlertsEnabled }: { cadence: "hourly" | "daily"; enabled: boolean; changeAlertsEnabled: boolean; statusAlertsEnabled: boolean }) {
+export function SettingsForm({ cadence, changeAlertsEnabled, statusAlertsEnabled }: { cadence: "hourly" | "daily"; changeAlertsEnabled: boolean; statusAlertsEnabled: boolean }) {
   const [state, action, pending] = useActionState(savePreferencesAction, null);
   return <form action={action} className="mt-5 max-w-4xl">
-    <EmailToggle name="change_alerts_enabled" label="Change alerts" description="Email when Sitewatch detects page content changes." checked={enabled && changeAlertsEnabled} />
-    <EmailToggle name="status_alerts_enabled" label="Monitor status alerts" description="Email when a monitor becomes blocked or broken." checked={enabled && statusAlertsEnabled} />
+    <EmailToggle name="change_alerts_enabled" label="Change alerts" description="Email when Sitewatch detects page content changes." checked={changeAlertsEnabled} />
+    <EmailToggle name="status_alerts_enabled" label="Monitor status alerts" description="Email when a monitor becomes blocked or broken." checked={statusAlertsEnabled} />
     <div className="grid gap-3 pt-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
       <label className="block min-w-0 text-sm font-medium text-[var(--ink)]">Email digest schedule
         <select name="digest_cadence" defaultValue={cadence} className="mt-2 h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] outline-none focus:border-[var(--ring)]"><option value="hourly">Hourly</option><option value="daily">Daily</option></select>

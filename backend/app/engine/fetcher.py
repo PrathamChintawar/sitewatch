@@ -27,6 +27,10 @@ _BROWSER_HEADERS = {
         "image/avif,image/webp,image/apng,*/*;q=0.8"
     ),
     "Accept-Language": "en-US,en;q=0.9",
+    # Some origin/proxy combinations return a body that does not match their
+    # Content-Encoding header. Requesting identity avoids client decompression
+    # failures for ordinary HTML pages; HTTPX still decodes if a server ignores it.
+    "Accept-Encoding": "identity",
     "Upgrade-Insecure-Requests": "1",
 }
 _CAPTCHA_PATTERNS = (
@@ -148,6 +152,8 @@ class BrowserSession:
         screenshot: bool = False,
         mask_selectors: list[str] | None = None,
         before_request: BeforeRequest | None = None,
+        javascript_enabled: bool = True,
+        full_page_screenshot: bool = True,
     ) -> BrowserFetchResult:
         return _fetch_browser(
             self._browser,
@@ -155,6 +161,8 @@ class BrowserSession:
             screenshot=screenshot,
             mask_selectors=mask_selectors,
             before_request=before_request,
+            javascript_enabled=javascript_enabled,
+            full_page_screenshot=full_page_screenshot,
         )
 
     def restart(self) -> None:
@@ -181,6 +189,8 @@ def _fetch_browser(
     screenshot: bool,
     mask_selectors: list[str] | None,
     before_request: BeforeRequest | None,
+    javascript_enabled: bool = True,
+    full_page_screenshot: bool = True,
 ) -> BrowserFetchResult:
     validate_url(url)
     blocked_requests: list[ValueError] = []
@@ -191,6 +201,7 @@ def _fetch_browser(
     context = browser.new_context(
         viewport={"width": 1366, "height": 768},
         service_workers="block",
+        java_script_enabled=javascript_enabled,
     )
     try:
         page = context.new_page()
@@ -221,7 +232,11 @@ def _fetch_browser(
         try:
             response = page.goto(
                 url,
-                wait_until="networkidle",
+                # Long polling, analytics, and streaming requests can keep a
+                # page from ever reaching networkidle. DOM readiness is enough
+                # to begin extracting the rendered page; the short settle wait
+                # below gives client-side content time to appear.
+                wait_until="domcontentloaded",
                 timeout=_TIMEOUT_SECONDS * 1000,
             )
             if response is not None:
@@ -276,7 +291,7 @@ def _fetch_browser(
               }
               return regions;
             }""", mask_selectors or [])
-            screenshot_bytes = page.screenshot(full_page=True)
+            screenshot_bytes = page.screenshot(full_page=full_page_screenshot)
     finally:
         context.close()
 
@@ -295,6 +310,8 @@ def fetch_browser(
     mask_selectors: list[str] | None = None,
     before_request: BeforeRequest | None = None,
     browser_session: BrowserSession | None = None,
+    javascript_enabled: bool = True,
+    full_page_screenshot: bool = True,
 ) -> BrowserFetchResult:
     if browser_session is not None:
         return browser_session.fetch(
@@ -302,6 +319,8 @@ def fetch_browser(
             screenshot=screenshot,
             mask_selectors=mask_selectors,
             before_request=before_request,
+            javascript_enabled=javascript_enabled,
+            full_page_screenshot=full_page_screenshot,
         )
     with BrowserSession() as session:
         return session.fetch(
@@ -309,4 +328,6 @@ def fetch_browser(
             screenshot=screenshot,
             mask_selectors=mask_selectors,
             before_request=before_request,
+            javascript_enabled=javascript_enabled,
+            full_page_screenshot=full_page_screenshot,
         )

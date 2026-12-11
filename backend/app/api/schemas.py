@@ -26,6 +26,19 @@ class MonitorCreate(BaseModel):
     use_js: bool = False
 
 
+class MonitorPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=1, max_length=2048)
+    use_js: bool = False
+
+
+class MonitorPreviewResponse(BaseModel):
+    image_data_url: str
+    final_url: str
+    status: int | None
+
+
 class MonitorUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -227,6 +240,7 @@ class UserProfileResponse(BaseModel):
     email: str
     created_at: datetime
     avatar_url: str | None = None
+    theme_preference: Literal["light", "dark", "system"] = "system"
 
 
 class UserProfileUpdate(BaseModel):
@@ -241,6 +255,12 @@ class UserProfileUpdate(BaseModel):
         if not name:
             raise ValueError("Enter your name")
         return name
+
+
+class UserThemePreferenceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    theme_preference: Literal["light", "dark", "system"]
 
 
 class AvatarUpload(BaseModel):

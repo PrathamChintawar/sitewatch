@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.api.schemas import AvatarUpload, UserProfileResponse, UserProfileUpdate
+from app.api.schemas import AvatarUpload, UserProfileResponse, UserProfileUpdate, UserThemePreferenceUpdate
 from app.core.database import get_db
 from app.core.passwords import hash_password, validate_password, verify_password
 from app.models import User
@@ -31,6 +31,7 @@ def profile_response(user: User) -> UserProfileResponse:
             if user.avatar_data
             else None
         ),
+        theme_preference=user.theme_preference,
     )
 
 
@@ -67,6 +68,18 @@ def update_profile(
     current_user: Annotated[User, Depends(get_current_user)],
 ) -> UserProfileResponse:
     current_user.name = payload.name
+    db.commit()
+    db.refresh(current_user)
+    return profile_response(current_user)
+
+
+@router.patch("/profile/theme", response_model=UserProfileResponse)
+def update_theme_preference(
+    payload: UserThemePreferenceUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> UserProfileResponse:
+    current_user.theme_preference = payload.theme_preference
     db.commit()
     db.refresh(current_user)
     return profile_response(current_user)

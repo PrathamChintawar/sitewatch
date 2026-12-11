@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+import base64
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from playwright.sync_api import Error as PlaywrightError
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,8 @@ from app.api.pagination import (
 from app.api.schemas import (
     JobResponse,
     MonitorCreate,
+    MonitorPreviewRequest,
+    MonitorPreviewResponse,
     MonitorResponse,
     MonitorStatusUpdate,
     MonitorUpdate,
@@ -27,6 +31,7 @@ from app.api.schemas import (
 from app.core.config import settings
 from app.core.database import get_db
 from app.engine.jobs import enqueue_job
+from app.engine.fetcher import fetch_browser
 from app.engine.scheduling import scheduled_next_check_at
 from app.engine.ssrf import validate_url
 from app.models import Check, Monitor, Snapshot, User
@@ -34,6 +39,42 @@ from app.storage.disk import DiskStorage
 from app.workers.email_worker import send_sitewatch_notice
 
 router = APIRouter(prefix="/monitors", tags=["monitors"])
+
+
+@router.post("/preview", response_model=MonitorPreviewResponse)
+def preview_monitor_page(
+    payload: MonitorPreviewRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> MonitorPreviewResponse:
+    del current_user
+    try:
+        result = fetch_browser(
+            payload.url,
+            screenshot=True,
+            javascript_enabled=payload.use_js,
+            full_page_screenshot=False,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "invalid_url", "message": str(exc)},
+        ) from exc
+    except PlaywrightError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"message": "Could not capture this page. It may be blocked or timed out."},
+        ) from exc
+    if result.screenshot is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"message": "The page did not produce a screenshot."},
+        )
+    encoded = base64.b64encode(result.screenshot).decode("ascii")
+    return MonitorPreviewResponse(
+        image_data_url=f"data:image/png;base64,{encoded}",
+        final_url=payload.url,
+        status=result.status,
+    )
 
 
 @router.get("", response_model=PageResponse[MonitorResponse])

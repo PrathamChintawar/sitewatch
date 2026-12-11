@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/monitors/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Monitor Page */
+        post: operations["preview_monitor_page_monitors_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/monitors": {
         parameters: {
             query?: never;
@@ -372,6 +389,23 @@ export interface paths {
         patch: operations["update_profile_users_me_profile_patch"];
         trace?: never;
     };
+    "/users/me/profile/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Theme Preference */
+        patch: operations["update_theme_preference_users_me_profile_theme_patch"];
+        trace?: never;
+    };
     "/users/me/avatar": {
         parameters: {
             query?: never;
@@ -597,6 +631,25 @@ export interface components {
              * @default false
              */
             use_js: boolean;
+        };
+        /** MonitorPreviewRequest */
+        MonitorPreviewRequest: {
+            /** Url */
+            url: string;
+            /**
+             * Use Js
+             * @default false
+             */
+            use_js: boolean;
+        };
+        /** MonitorPreviewResponse */
+        MonitorPreviewResponse: {
+            /** Image Data Url */
+            image_data_url: string;
+            /** Final Url */
+            final_url: string;
+            /** Status */
+            status: number | null;
         };
         /** MonitorResponse */
         MonitorResponse: {
@@ -878,11 +931,25 @@ export interface components {
             created_at: string;
             /** Avatar Url */
             avatar_url?: string | null;
+            /**
+             * Theme Preference
+             * @default system
+             * @enum {string}
+             */
+            theme_preference: "light" | "dark" | "system";
         };
         /** UserProfileUpdate */
         UserProfileUpdate: {
             /** Name */
             name: string;
+        };
+        /** UserThemePreferenceUpdate */
+        UserThemePreferenceUpdate: {
+            /**
+             * Theme Preference
+             * @enum {string}
+             */
+            theme_preference: "light" | "dark" | "system";
         };
         /** ValidationError */
         ValidationError: {
@@ -1058,6 +1125,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasswordResetConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_monitor_page_monitors_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1893,6 +1993,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UserProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_theme_preference_users_me_profile_theme_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserThemePreferenceUpdate"];
             };
         };
         responses: {

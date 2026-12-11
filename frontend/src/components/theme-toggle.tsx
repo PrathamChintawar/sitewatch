@@ -2,8 +2,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
+import { saveThemePreferenceAction } from "@/components/theme-actions";
 
-export function ThemeToggle() {
+type Theme = "light" | "dark" | "system";
+
+export function ThemeToggle({ savedTheme }: { savedTheme?: Theme } = {}) {
   const dark = useSyncExternalStore(
     (onChange) => {
       const observer = new MutationObserver(onChange);
@@ -15,7 +18,8 @@ export function ThemeToggle() {
   );
   useEffect(() => {
     const saved = localStorage.getItem("sitewatch-theme");
-    const theme = saved === "dark" || saved === "light" || saved === "system" ? saved : "system";
+    const theme = savedTheme ?? (saved === "dark" || saved === "light" || saved === "system" ? saved : "system");
+    localStorage.setItem("sitewatch-theme", theme);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => {
       const current = localStorage.getItem("sitewatch-theme") ?? theme;
@@ -24,7 +28,7 @@ export function ThemeToggle() {
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
-  }, []);
+  }, [savedTheme]);
 
   function toggle() {
     const nextDark = !document.documentElement.classList.contains("dark");
@@ -32,6 +36,7 @@ export function ThemeToggle() {
     document.documentElement.classList.toggle("dark", nextDark);
     localStorage.setItem("sitewatch-theme", nextTheme);
     window.dispatchEvent(new CustomEvent("sitewatch-theme-change", { detail: nextTheme }));
+    void saveThemePreferenceAction(nextTheme);
   }
 
   return <button type="button" onClick={toggle} aria-label={dark ? "Use light theme" : "Use dark theme"} className="grid size-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] transition hover:text-[var(--ink)]">{dark ? <Sun className="size-4" /> : <Moon className="size-4" />}</button>;

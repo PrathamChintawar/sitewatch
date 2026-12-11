@@ -13,7 +13,7 @@ const items = [
   { href: "/monitors/new", label: "Add monitor", icon: Plus },
 ];
 
-export function WorkspaceSidebar({ email, name, avatarUrl, signOutAction, children }: { email: string; name: string; avatarUrl: string | null; signOutAction: () => Promise<void>; children: React.ReactNode }) {
+export function WorkspaceSidebar({ email, name, avatarUrl, themePreference, signOutAction, children }: { email: string; name: string; avatarUrl: string | null; themePreference: "light" | "dark" | "system"; signOutAction: () => Promise<void>; children: React.ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const initial = (name || email).slice(0, 1);
@@ -28,9 +28,9 @@ export function WorkspaceSidebar({ email, name, avatarUrl, signOutAction, childr
 
   return <div className="min-h-screen bg-[var(--page)] text-[var(--ink)] lg:pl-64">
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[var(--line)] bg-[var(--surface)] lg:flex">{nav}</aside>
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[var(--line)] bg-[var(--surface)]/95 px-4 backdrop-blur lg:hidden"><button type="button" onClick={() => setOpen(true)} aria-label="Open workspace menu" className="grid size-9 place-items-center rounded-lg text-[var(--ink)]"><Menu className="size-5" /></button><span className="text-sm font-semibold">sitewatch</span><AccountMenu avatarUrl={avatarUrl} initial={initial} signOutAction={signOutAction} /></header>
+    <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[var(--line)] bg-[var(--surface)]/95 px-4 backdrop-blur lg:hidden"><button type="button" onClick={() => setOpen(true)} aria-label="Open workspace menu" className="grid size-9 place-items-center rounded-lg text-[var(--ink)]"><Menu className="size-5" /></button><span className="text-sm font-semibold">sitewatch</span><AccountMenu avatarUrl={avatarUrl} initial={initial} themePreference={themePreference} signOutAction={signOutAction} /></header>
     {open && <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}><aside className="flex h-full w-[min(82vw,300px)] flex-col border-r border-[var(--line)] bg-[var(--surface)]"><div className="flex justify-end px-3 pt-3"><button type="button" onClick={() => setOpen(false)} aria-label="Close workspace menu" className="grid size-9 place-items-center rounded-lg text-[var(--muted)]"><X className="size-4" /></button></div>{nav}</aside></div>}
-    <div className="hidden h-14 items-center justify-end border-b border-[var(--line)] bg-[var(--surface)] px-7 lg:flex"><AccountMenu avatarUrl={avatarUrl} initial={initial} signOutAction={signOutAction} /></div>
+    <div className="hidden h-14 items-center justify-end border-b border-[var(--line)] bg-[var(--surface)] px-7 lg:flex"><AccountMenu avatarUrl={avatarUrl} initial={initial} themePreference={themePreference} signOutAction={signOutAction} /></div>
     <main>{children}</main>
   </div>;
 }

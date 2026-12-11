@@ -3,6 +3,8 @@ import "server-only";
 import type { components } from "@/lib/api/schema";
 
 type MonitorCreate = components["schemas"]["MonitorCreate"];
+type MonitorPreviewRequest = components["schemas"]["MonitorPreviewRequest"];
+type MonitorPreviewResponse = components["schemas"]["MonitorPreviewResponse"];
 type MonitorUpdate = components["schemas"]["MonitorUpdate"];
 type MonitorStatusUpdate = components["schemas"]["MonitorStatusUpdate"];
 type MonitorResponse = components["schemas"]["MonitorResponse"];
@@ -41,6 +43,7 @@ export class SitewatchApiError extends Error {
 }
 
 function getErrorMessage(detail: unknown, status: number): string {
+  if (status === 405) return "This backend does not have the page preview route yet. Restart the Sitewatch backend, then try again.";
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
     const messages = detail.flatMap((issue) => {
@@ -120,6 +123,10 @@ export function createMonitor(token: string, payload: MonitorCreate): Promise<Mo
   return request<MonitorResponse>("/monitors", token, payload);
 }
 
+export function previewMonitor(token: string, payload: MonitorPreviewRequest): Promise<MonitorPreviewResponse> {
+  return request<MonitorPreviewResponse>("/monitors/preview", token, payload);
+}
+
 export function updateMonitor(token: string, monitorId: string, payload: MonitorUpdate): Promise<MonitorResponse> {
   return request<MonitorResponse>(`/monitors/${encodeURIComponent(monitorId)}`, token, payload, "PATCH");
 }
@@ -151,6 +158,10 @@ export function getUserProfile(token: string): Promise<UserProfile> {
 
 export function updateUserProfile(token: string, name: string): Promise<UserProfile> {
   return request<UserProfile>("/users/me/profile", token, { name }, "PATCH");
+}
+
+export function updateThemePreference(token: string, theme: UserProfile["theme_preference"]): Promise<UserProfile> {
+  return request<UserProfile>("/users/me/profile/theme", token, { theme_preference: theme }, "PATCH");
 }
 
 export async function uploadUserAvatar(token: string, file: File): Promise<void> {

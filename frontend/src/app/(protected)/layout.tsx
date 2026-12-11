@@ -13,16 +13,18 @@ export default async function ProtectedLayout({ children }: Readonly<{ children:
   const session = await auth();
   if (!session?.user) redirect("/login");
   let avatarUrl: string | null = null;
+  let themePreference: "light" | "dark" | "system" = "system";
   let displayName = session.user.name?.trim() ?? "";
   const token = await getSitewatchAccessToken();
   if (token) {
     try {
       const profile = await getUserProfile(token);
       avatarUrl = profile.avatar_url;
+      themePreference = profile.theme_preference;
       displayName = profile.name?.trim() || displayName;
     } catch {
       avatarUrl = null;
     }
   }
-  return <WorkspaceSidebar email={session.user.email ?? "Account"} name={displayName} avatarUrl={avatarUrl} signOutAction={signOutAction}>{children}</WorkspaceSidebar>;
+  return <WorkspaceSidebar email={session.user.email ?? "Account"} name={displayName} avatarUrl={avatarUrl} themePreference={themePreference} signOutAction={signOutAction}>{children}</WorkspaceSidebar>;
 }

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
+import { saveThemePreferenceAction } from "@/components/theme-actions";
 
 type Theme = "light" | "dark" | "system";
 
@@ -10,13 +11,13 @@ function applyTheme(theme: Theme) {
   localStorage.setItem("sitewatch-theme", theme);
 }
 
-export function DisplayPreferences() {
-  const [theme, setTheme] = useState<Theme>("system");
+export function DisplayPreferences({ savedTheme }: { savedTheme: Theme }) {
+  const [theme, setTheme] = useState<Theme>(savedTheme);
   const [compact, setCompact] = useState(false);
+  const [themeSaveMessage, setThemeSaveMessage] = useState("");
 
   useEffect(() => {
-    const storedTheme = localStorage.getItem("sitewatch-theme");
-    const initialTheme: Theme = storedTheme === "dark" || storedTheme === "light" || storedTheme === "system" ? storedTheme : "system";
+    const initialTheme = savedTheme;
     const compactMode = localStorage.getItem("sitewatch-compact") === "true";
     setTheme(initialTheme);
     setCompact(compactMode);
@@ -29,11 +30,13 @@ export function DisplayPreferences() {
     }
     window.addEventListener("sitewatch-theme-change", syncThemePreference);
     return () => window.removeEventListener("sitewatch-theme-change", syncThemePreference);
-  }, []);
+  }, [savedTheme]);
 
   function chooseTheme(next: Theme) {
     setTheme(next);
     applyTheme(next);
+    setThemeSaveMessage("Saving theme preference…");
+    void saveThemePreferenceAction(next).then((result) => setThemeSaveMessage(result?.error ?? "Theme preference saved to your account."));
   }
 
   function chooseCompact(enabled: boolean) {
@@ -49,6 +52,7 @@ export function DisplayPreferences() {
       <div className="mt-3 inline-flex rounded-lg border border-[var(--line)] bg-[var(--page)] p-1">
         {(["light", "dark", "system"] as const).map((option) => <button key={option} type="button" aria-pressed={theme === option} onClick={() => chooseTheme(option)} className={`rounded-md px-3 py-1.5 text-xs capitalize ${theme === option ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm" : "text-[var(--muted)]"}`}>{option}</button>)}
       </div>
+      <p role="status" className="mt-2 min-h-4 text-xs text-[var(--muted)]">{themeSaveMessage}</p>
     </fieldset>
     <label className="flex items-center justify-between gap-4 self-start">
       <span><span className="block text-sm font-medium">Compact mode</span><span className="mt-1 block text-xs text-[var(--muted)]">Fit more monitors on the dashboard.</span></span>
