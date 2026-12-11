@@ -278,27 +278,41 @@ Keep `.env` and `.env.local` private; do not commit populated environment files.
 
 ### Monitoring flow
 
-```mermaid
-flowchart TD
-    User[User] --> UI[Next.js app<br/>localhost:3001]
-    UI --> Auth[Auth.js session]
-    UI -->|Server-side bearer request| API[FastAPI<br/>localhost:8001]
-    API --> DB[(PostgreSQL)]
-    Scheduler[Scheduler] -->|Queue due checks| DB
-    API -->|Queue check-now| DB
-    DB --> HttpWorker[HTTP worker]
-    DB --> BrowserWorker[Playwright browser worker]
-    HttpWorker --> Page[Monitored page]
-    BrowserWorker --> Page
-    HttpWorker --> Extract[Extract and normalize]
-    BrowserWorker --> Extract
-    Extract --> Masks[Apply selector and masks]
-    Masks --> Compare[Compare with previous snapshot]
-    Compare -->|Unchanged| Save[Save check or baseline]
-    Compare -->|Changed| Diff[Store text diff and typed changes]
-    Save --> DB
-    Diff --> DB
-    Diff --> Email[Optional SMTP notification]
+```text
+User
+  |
+  v
+Next.js frontend (localhost:3001) -- Auth.js session
+  |
+  | Server-side bearer request
+  v
+FastAPI API (localhost:8001) <------> PostgreSQL
+  |                                      ^
+  | Check now                            | Due checks
+  v                                      |
+PostgreSQL job queue <------------- Scheduler
+  |                     |
+  v                     v
+HTTP worker         Playwright browser worker
+  |                     |
+  +------ Fetch monitored page ------+
+                    |
+                    v
+          Extract and normalize content
+                    |
+                    v
+           Apply selectors and masks
+                    |
+                    v
+        Compare with previous snapshot
+             /                 \
+      Unchanged               Changed
+          |                       |
+          v                       v
+      Save check          Store diff and typed changes
+                                  |
+                                  v
+                         Optional SMTP notification
 ```
 
 ### Change detection steps
