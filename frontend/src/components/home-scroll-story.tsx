@@ -43,9 +43,9 @@ function WatchlistMock() {
     { name: "Open Ledger", url: "openledger.example/terms", detail: "Every 1 day", status: "Blocked", icon: ShieldAlert },
   ];
   return <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[0_30px_80px_-55px_rgba(35,58,91,.22)]">
-    <div className="flex items-end justify-between border-b border-[var(--line)] px-5 py-4"><div><p className="text-xs font-semibold">Your watchlist</p><p className="mt-1 text-[10px] text-[var(--muted)]">Pages youâ€™re keeping an eye on</p></div><span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--ring)]"><Plus className="size-3" />Add page</span></div>
+    <div className="flex items-end justify-between border-b border-[var(--line)] px-5 py-4"><div><p className="text-xs font-semibold">Your watchlist</p><p className="mt-1 text-[10px] text-[var(--muted)]">Pages you're keeping an eye on</p></div><span className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--ring)]"><Plus className="size-3" />Add page</span></div>
     <div className="divide-y divide-[var(--line)]">{rows.map(({ name, url, detail, status, icon: Icon }) => <div key={name} className="flex items-center gap-3 px-5 py-4"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--page)] text-[var(--ring)]"><Icon className="size-4" /></span><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{name}</p><p className="mt-1 truncate text-[10px] text-[var(--muted)]">{url}</p></div><div className="hidden text-right sm:block"><p className="inline-flex items-center gap-1 text-[10px] text-[var(--muted)]"><Clock3 className="size-3" />{detail}</p><p className={`mt-1 text-[10px] ${status === "Blocked" ? "text-[#8b704c]" : "text-[var(--ring)]"}`}>{status}</p></div></div>)}</div>
-    <div className="flex items-center justify-between bg-[var(--page)] px-5 py-3 text-[10px] text-[var(--muted)]"><span>3 pages Â· 1 needs attention</span><span>View watchlist <ArrowDown className="ml-1 inline size-3 -rotate-90" /></span></div>
+    <div className="flex items-center justify-between bg-[var(--page)] px-5 py-3 text-[10px] text-[var(--muted)]"><span>3 pages · 1 needs attention</span><span>View watchlist <ArrowDown className="ml-1 inline size-3 -rotate-90" /></span></div>
   </div>;
 }
 

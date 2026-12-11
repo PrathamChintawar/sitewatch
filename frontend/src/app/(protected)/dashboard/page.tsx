@@ -104,7 +104,7 @@ function ListError({ message }: { message: string }) {
     <Card className="mt-8 border-[#eddbd5] bg-[#fffaf8] shadow-none">
       <CardContent className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
         <span className="grid size-11 place-items-center rounded-xl bg-[#f9e9e4] text-[#a95c49]"><AlertCircle className="size-5" /></span>
-        <h2 className="mt-4 text-base font-semibold text-[#613d34]">Couldnâ€™t load your monitors</h2>
+        <h2 className="mt-4 text-base font-semibold text-[#613d34]">Couldn't load your monitors</h2>
         <p className="mt-2 max-w-md text-sm leading-6 text-[#8b655b]">{message}</p>
         <Link href="/dashboard?refresh=1" className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#e8d7d2] bg-white px-3.5 py-2 text-sm font-medium text-[#785146] transition hover:bg-[#fff4f0]">Try again<ArrowRight className="size-4" /></Link>
       </CardContent>

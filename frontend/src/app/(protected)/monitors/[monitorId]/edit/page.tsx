@@ -17,7 +17,7 @@ export default async function EditMonitorPage({ params }: { params: Promise<{ mo
   let loadError: unknown;
   try { monitor = await getMonitor(token, monitorId); } catch (error) { loadError = error; }
   if (loadError instanceof SitewatchApiError && loadError.status === 404) notFound();
-  if (loadError || !monitor) return <main className="mx-auto max-w-3xl px-5 py-16 text-center"><h1 className="text-xl font-semibold text-[#24372e]">Couldnâ€™t load this monitor</h1><p className="mt-2 text-sm text-[#78837c]">{loadError instanceof SitewatchApiError ? loadError.message : "Sitewatch is temporarily unavailable. Please try again."}</p><Link href="/dashboard" className="mt-5 inline-flex text-sm font-medium text-[#41624c] hover:underline">Back to watchlist</Link></main>;
+  if (loadError || !monitor) return <main className="mx-auto max-w-3xl px-5 py-16 text-center"><h1 className="text-xl font-semibold text-[#24372e]">Couldn't load this monitor</h1><p className="mt-2 text-sm text-[#78837c]">{loadError instanceof SitewatchApiError ? loadError.message : "Sitewatch is temporarily unavailable. Please try again."}</p><Link href="/dashboard" className="mt-5 inline-flex text-sm font-medium text-[#41624c] hover:underline">Back to watchlist</Link></main>;
 
   return <div className="mx-auto max-w-5xl px-5 py-9 sm:px-8 sm:py-12">
     <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-medium text-[#748079] transition-colors hover:text-[var(--primary)]"><ArrowLeft className="size-4" />Back to watchlist</Link>

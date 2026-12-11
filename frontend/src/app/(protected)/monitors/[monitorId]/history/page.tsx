@@ -185,7 +185,7 @@ function ChangeEventCard({
 }
 
 function ErrorState({ message }: { message: string }) {
-  return <Card className="mt-8 border-[#efd9d4] bg-[#fff8f6] shadow-none"><CardContent className="flex min-h-52 flex-col items-center justify-center px-6 text-center"><p className="text-base font-semibold text-[#764c43]">Couldnâ€™t load this history</p><p className="mt-2 text-sm text-[#8b655b]">{message}</p><Link href="/dashboard" className="mt-5 text-sm font-medium text-[#42644f] hover:text-[#274633]">Return to watchlist</Link></CardContent></Card>;
+  return <Card className="mt-8 border-[#efd9d4] bg-[#fff8f6] shadow-none"><CardContent className="flex min-h-52 flex-col items-center justify-center px-6 text-center"><p className="text-base font-semibold text-[#764c43]">Couldn't load this history</p><p className="mt-2 text-sm text-[#8b655b]">{message}</p><Link href="/dashboard" className="mt-5 text-sm font-medium text-[#42644f] hover:text-[#274633]">Return to watchlist</Link></CardContent></Card>;
 }
 
 export default async function MonitorHistoryPage({

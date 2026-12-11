@@ -21,6 +21,12 @@ type ScreenshotMetadata = components["schemas"]["ScreenshotMetadataResponse"];
 type JobResponse = components["schemas"]["JobResponse"];
 type NotificationPreferences = components["schemas"]["NotificationPreferencesResponse"];
 type UserProfile = components["schemas"]["UserProfileResponse"];
+type PasswordResetRequest = components["schemas"]["PasswordResetRequest"];
+type PasswordResetRequestResponse = components["schemas"]["PasswordResetRequestResponse"];
+type PasswordResetConfirm = components["schemas"]["PasswordResetConfirm"];
+type PasswordResetConfirmResponse = components["schemas"]["PasswordResetConfirmResponse"];
+type PasswordChangeRequest = components["schemas"]["PasswordChangeRequest"];
+type PasswordChangeResponse = components["schemas"]["PasswordChangeResponse"];
 
 export class SitewatchApiError extends Error {
   constructor(
@@ -87,6 +93,28 @@ async function request<T>(
   return result as T;
 }
 
+async function publicRequest<T>(path: string, body: unknown): Promise<T> {
+  const baseUrl = process.env.SITEWATCH_API_URL;
+  if (!baseUrl) throw new Error("SITEWATCH_API_URL is not configured.");
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, baseUrl), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw new SitewatchApiError("Sitewatch API is unavailable. Check that the backend is running.", 0, null);
+  }
+  const result: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = result && typeof result === "object" && "detail" in result ? result.detail : result;
+    throw new SitewatchApiError(getErrorMessage(detail, response.status), response.status, detail);
+  }
+  return result as T;
+}
+
 export function createMonitor(token: string, payload: MonitorCreate): Promise<MonitorResponse> {
   return request<MonitorResponse>("/monitors", token, payload);
 }
@@ -122,6 +150,19 @@ export function getUserProfile(token: string): Promise<UserProfile> {
 
 export function updateUserProfile(token: string, name: string): Promise<UserProfile> {
   return request<UserProfile>("/users/me/profile", token, { name }, "PATCH");
+}
+
+export function updateUserPassword(token: string, payload: PasswordChangeRequest): Promise<PasswordChangeResponse> {
+  return request<PasswordChangeResponse>("/users/me/password", token, payload, "PUT");
+}
+
+export function requestPasswordReset(email: string): Promise<PasswordResetRequestResponse> {
+  const payload: PasswordResetRequest = { email };
+  return publicRequest<PasswordResetRequestResponse>("/auth/password-reset/request", payload);
+}
+
+export function confirmPasswordReset(payload: PasswordResetConfirm): Promise<PasswordResetConfirmResponse> {
+  return publicRequest<PasswordResetConfirmResponse>("/auth/password-reset/confirm", payload);
 }
 
 export async function deleteAccount(token: string): Promise<void> {

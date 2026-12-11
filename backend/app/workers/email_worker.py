@@ -190,6 +190,42 @@ def send_welcome_email(email: str, user_id: UUID | None = None) -> bool:
     )
 
 
+def send_password_reset_email(email: str, token: str) -> bool:
+    base_url = (settings.app_base_url or "").rstrip("/")
+    if not base_url:
+        _logger.warning("Password reset email skipped: APP_BASE_URL is required")
+        return False
+    reset_url = f"{base_url}/reset-password#token={quote(token, safe='')}"
+    html, text = render_transactional_email(
+        title="Reset your Sitewatch password",
+        intro="We received a request to reset the password for your account. This link expires in one hour and can be used to set a new password.",
+        action_label="Set a new password",
+        action_url=reset_url,
+    )
+    return send_account_email(
+        email=email,
+        subject="Reset your Sitewatch password",
+        html=html,
+        text=text,
+    )
+
+
+def send_password_changed_email(email: str) -> bool:
+    base_url = (settings.app_base_url or "").rstrip("/")
+    html, text = render_transactional_email(
+        title="Your password was changed",
+        intro="The password for your Sitewatch account was changed successfully. If you did not make this change, reset your password now and contact support.",
+        action_label="Reset password",
+        action_url=f"{base_url}/forgot-password" if base_url else None,
+    )
+    return send_account_email(
+        email=email,
+        subject="Your Sitewatch password was changed",
+        html=html,
+        text=text,
+    )
+
+
 def send_account_email(
     *,
     email: str,

@@ -1,10 +1,8 @@
 from datetime import datetime, timedelta, timezone
-import hashlib
 import hmac
 import re
-import secrets
 from typing import Annotated
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import jwt
@@ -15,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.passwords import hash_password, password_version, validate_password, verify_password
 from app.models import User
-from app.workers.email_worker import send_welcome_email
+from app.workers.email_worker import send_password_changed_email, send_password_reset_email, send_welcome_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 GOOGLE_TOKEN_INFO_URL = "https://oauth2.googleapis.com/tokeninfo"
@@ -42,6 +41,14 @@ class PasswordSignup(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        error = validate_password(value)
+        if error:
+            raise ValueError(error)
+        return value
+
     @field_validator("name")
     @classmethod
     def strip_name(cls, value: str) -> str:
@@ -55,6 +62,43 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
+
+
+class PasswordResetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str = Field(min_length=3, max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        normalized = value.strip().casefold()
+        if not _valid_email(normalized):
+            raise ValueError("Enter a valid email address")
+        return normalized
+
+
+class PasswordResetConfirm(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_strength(cls, value: str) -> str:
+        error = validate_password(value)
+        if error:
+            raise ValueError(error)
+        return value
+
+
+class PasswordResetRequestResponse(BaseModel):
+    message: str
+
+
+class PasswordResetConfirmResponse(BaseModel):
+    message: str
 
 
 @router.post("/google", response_model=TokenResponse)
@@ -141,7 +185,7 @@ def signup_with_password(
     user = User(
         email=email,
         name=payload.name,
-        password_hash=_hash_password(payload.password),
+        password_hash=hash_password(payload.password),
     )
     db.add(user)
     db.commit()
@@ -157,9 +201,68 @@ def login_with_password(
 ) -> TokenResponse:
     email = payload.email.strip().casefold()
     user = db.scalar(select(User).where(User.email == email))
-    if user is None or user.password_hash is None or not _verify_password(payload.password, user.password_hash):
+    if user is None or user.password_hash is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email or password is incorrect")
     return _token_response(user)
+
+
+@router.post("/password-reset/request", response_model=PasswordResetRequestResponse, status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> PasswordResetRequestResponse:
+    message = "Password reset link successfully sent."
+    user = db.scalar(select(User).where(User.email == payload.email))
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No account exists for this email address.",
+        )
+    secret = settings.auth_secret.get_secret_value() if settings.auth_secret else ""
+    if secret.strip():
+        now = datetime.now(timezone.utc)
+        token = jwt.encode(
+            {
+                "sub": str(user.id),
+                "iat": now,
+                "exp": now + timedelta(hours=1),
+                "purpose": "password_reset",
+                "ver": password_version(user.password_hash, secret),
+            },
+            secret,
+            algorithm="HS256",
+        )
+        send_password_reset_email(user.email, token)
+    return PasswordResetRequestResponse(message=message)
+
+
+@router.post("/password-reset/confirm", response_model=PasswordResetConfirmResponse)
+def confirm_password_reset(
+    payload: PasswordResetConfirm,
+    db: Annotated[Session, Depends(get_db)],
+) -> PasswordResetConfirmResponse:
+    secret = settings.auth_secret.get_secret_value() if settings.auth_secret else ""
+    if not secret.strip():
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Authentication is not configured")
+    try:
+        claims = jwt.decode(
+            payload.token,
+            secret,
+            algorithms=["HS256"],
+            options={"require": ["sub", "iat", "exp", "purpose", "ver"]},
+        )
+        if claims.get("purpose") != "password_reset" or not isinstance(claims.get("sub"), str) or not isinstance(claims.get("ver"), str):
+            raise ValueError("Invalid reset token")
+        user_id = UUID(claims["sub"])
+    except (jwt.InvalidTokenError, ValueError, TypeError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This password reset link is invalid or has expired.") from None
+    user = db.get(User, user_id)
+    if user is None or not hmac.compare_digest(claims["ver"], password_version(user.password_hash, secret)):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This password reset link is invalid or has expired.")
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    send_password_changed_email(user.email)
+    return PasswordResetConfirmResponse(message="Your password has been reset. You can now log in.")
 
 
 def _token_response(user: User) -> TokenResponse:
@@ -186,25 +289,6 @@ def _token_response(user: User) -> TokenResponse:
 
 def _valid_email(email: str) -> bool:
     return len(email) <= 320 and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) is not None
-
-
-def _hash_password(password: str) -> str:
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1)
-    return f"scrypt${salt.hex()}${digest.hex()}"
-
-
-def _verify_password(password: str, encoded: str) -> bool:
-    try:
-        algorithm, salt_hex, digest_hex = encoded.split("$", 2)
-        if algorithm != "scrypt":
-            return False
-        salt = bytes.fromhex(salt_hex)
-        expected = bytes.fromhex(digest_hex)
-        actual = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1)
-    except (ValueError, TypeError):
-        return False
-    return hmac.compare_digest(actual, expected)
 
 
 def _invalid_google_token() -> HTTPException:

@@ -21,7 +21,7 @@ function AddMaskForm({ monitorId }: { monitorId: string }) {
         <input name="selector" placeholder=".price, #stock-status" maxLength={2000} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 font-mono text-xs text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
       </label>
       <label className="text-xs font-medium text-[#607067]">Reason
-        <input name="reason" placeholder="Changes often but arenâ€™t meaningful" maxLength={500} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 text-sm text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
+        <input name="reason" placeholder="Changes often but aren't meaningful" maxLength={500} required className="mt-1.5 h-10 w-full rounded-lg border border-[#dfe6df] bg-white px-3 text-sm text-[#24372e] outline-none focus:border-[#78927e] focus:ring-2 focus:ring-[#dce8d9]" />
       </label>
       <button disabled={pending} className="mt-auto inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#17332e] px-4 text-sm font-medium text-[#d9f27b] transition hover:bg-[#294b40] disabled:opacity-60"><Plus className="size-4" />{pending ? "Addingâ€¦" : "Add mask"}</button>
       {(selectorError || state?.error || state?.success) && <p role={state?.error || selectorError ? "alert" : "status"} className={`sm:col-span-3 text-sm ${state?.error || selectorError ? "text-[#a35645]" : "text-[#507050]"}`}>{selectorError ?? state?.error ?? state?.success}</p>}
