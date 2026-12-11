@@ -31,6 +31,8 @@
   --primary-foreground: #ffffff;
   --accent: #edf3fc;
   --accent-foreground: #172538;
+  --avatar-bg: #526d98;
+  --avatar-ink: #ffffff;
   --input: #d8e1ef;
   --ring: #6f8db8;
   --switch-off: #e7e9ed;
@@ -64,6 +66,8 @@
   --primary-foreground: #090b10;
   --accent: #171d27;
   --accent-foreground: #e8eef8;
+  --avatar-bg: #344d72;
+  --avatar-ink: #ffffff;
   --input: #2b3340;
   --ring: #8eaddc;
   --switch-off: #737e8d;

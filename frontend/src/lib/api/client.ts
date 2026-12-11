@@ -21,6 +21,7 @@ type ScreenshotMetadata = components["schemas"]["ScreenshotMetadataResponse"];
 type JobResponse = components["schemas"]["JobResponse"];
 type NotificationPreferences = components["schemas"]["NotificationPreferencesResponse"];
 type UserProfile = components["schemas"]["UserProfileResponse"];
+type AvatarUpload = components["schemas"]["AvatarUpload"];
 type PasswordResetRequest = components["schemas"]["PasswordResetRequest"];
 type PasswordResetRequestResponse = components["schemas"]["PasswordResetRequestResponse"];
 type PasswordResetConfirm = components["schemas"]["PasswordResetConfirm"];
@@ -150,6 +151,35 @@ export function getUserProfile(token: string): Promise<UserProfile> {
 
 export function updateUserProfile(token: string, name: string): Promise<UserProfile> {
   return request<UserProfile>("/users/me/profile", token, { name }, "PATCH");
+}
+
+export async function uploadUserAvatar(token: string, file: File): Promise<void> {
+  const baseUrl = process.env.SITEWATCH_API_URL;
+  if (!baseUrl) throw new Error("SITEWATCH_API_URL is not configured.");
+  const payload: AvatarUpload = {
+    content_type: file.type as AvatarUpload["content_type"],
+    data: Buffer.from(await file.arrayBuffer()).toString("base64"),
+  };
+  let response: Response;
+  try {
+    response = await fetch(new URL("/users/me/avatar", baseUrl), {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+    });
+  } catch {
+    throw new SitewatchApiError("Sitewatch API is unavailable. Check that the backend is running.", 0, null);
+  }
+  if (!response.ok) {
+    const result: unknown = await response.json().catch(() => null);
+    const detail = result && typeof result === "object" && "detail" in result ? result.detail : result;
+    throw new SitewatchApiError(getErrorMessage(detail, response.status), response.status, detail);
+  }
+}
+
+export async function deleteUserAvatar(token: string): Promise<void> {
+  await request<null>("/users/me/avatar", token, undefined, "DELETE");
 }
 
 export function updateUserPassword(token: string, payload: PasswordChangeRequest): Promise<PasswordChangeResponse> {

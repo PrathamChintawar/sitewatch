@@ -226,6 +226,7 @@ class UserProfileResponse(BaseModel):
     name: str | None
     email: str
     created_at: datetime
+    avatar_url: str | None = None
 
 
 class UserProfileUpdate(BaseModel):
@@ -240,6 +241,13 @@ class UserProfileUpdate(BaseModel):
         if not name:
             raise ValueError("Enter your name")
         return name
+
+
+class AvatarUpload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    content_type: Literal["image/jpeg", "image/png", "image/gif", "image/webp"]
+    data: str = Field(min_length=1, max_length=1_333_336)
 
 
 class NotificationPreferencesUpdate(BaseModel):
